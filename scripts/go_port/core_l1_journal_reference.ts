@@ -69,6 +69,51 @@ export interface IStoredRow {
 
 export type TJournalRunner = (snapshot: string, request: IJournalRequest) => Promise<readonly IStoredRow[]>;
 
+/** One stored activity row projected for chain verification, in rowid order. */
+export interface IJournalChainRow {
+  readonly id: string;
+  readonly trace_id: string;
+  readonly actor: string;
+  readonly action_type: string;
+  readonly timestamp: string;
+  readonly payload: string;
+  readonly prev_hash: string | null;
+  readonly row_hash: string | null;
+}
+
+/** One journal-chain case request. A case names either a row set or the seeded long chain. */
+export interface IJournalChainRequest {
+  readonly rows?: readonly IJournalChainRow[];
+  readonly long_chain?: { readonly rows: number };
+}
+
+/** The pinned verifier result with the chain head the case names. */
+export interface IJournalChainValue {
+  readonly head_hash: string;
+  readonly result: IJournalIntegrityResult;
+}
+
+export interface IJournalIntegrityResult {
+  readonly ok: boolean;
+  readonly rows_checked: number;
+  readonly unhashed_prefix: number;
+  readonly first_broken_id: string | null;
+  readonly expected_hash: string | null;
+  readonly actual_hash: string | null;
+}
+
+/** Runs the pinned verifier on each case request. */
+export type TJournalChainRunner = (
+  snapshot: string,
+  requests: readonly IJournalChainRequest[],
+) => Promise<readonly IJournalChainValue[]>;
+
+export interface IRecordedJournalChainCase {
+  readonly id: string;
+  readonly input: string;
+  readonly observation: string;
+}
+
 export interface IRecordedJournalCase {
   readonly id: string;
   readonly input: string;
@@ -308,3 +353,155 @@ export async function recordJournalCase(snapshot: string, runner: TJournalRunner
     observation: `${JSON.stringify(observation, null, 2)}\n`,
   };
 }
+
+/** The case ids in request order. The last case names the seeded long chain. */
+export const JOURNAL_CHAIN_CASE_IDS = [
+  "empty",
+  "intact-chain",
+  "null-prefix-then-chain",
+  "null-after-hashed-row",
+  "changed-prev-hash",
+  "changed-payload",
+  "changed-row-hash",
+  "long-chain-head",
+] as const;
+
+/** The row count of the seeded long chain. The case records only its head and result. */
+export const LONG_CHAIN_ROWS = 10000;
+
+const CHAIN_CASE_SCHEMA = "journal-chain";
+const INTACT_ROWS = 4;
+const WRONG_HASH = "0".repeat(64);
+const CHANGED_HASH = "f".repeat(64);
+const LEGACY_PREFIX: readonly IJournalChainRow[] = [
+  legacyRow("legacy-1", "2026-01-01T00:00:00.000Z"),
+  legacyRow("legacy-2", "2026-01-01T00:00:01.000Z"),
+];
+const LEGACY_TAIL: IJournalChainRow = legacyRow("legacy-3", "2026-01-01T00:00:02.000Z");
+
+function legacyRow(id: string, timestamp: string): IJournalChainRow {
+  return {
+    id,
+    trace_id: "trace-legacy",
+    actor: "system",
+    action_type: "request.created",
+    timestamp,
+    payload: "{}",
+    prev_hash: null,
+    row_hash: null,
+  };
+}
+
+function toChainRow(row: IStoredRow): IJournalChainRow {
+  return {
+    id: row.id,
+    trace_id: row.trace_id,
+    actor: row.actor,
+    action_type: row.action_type,
+    timestamp: row.timestamp,
+    payload: row.payload,
+    prev_hash: row.prev_hash,
+    row_hash: row.row_hash,
+  };
+}
+
+/** Builds the eight requests from the four stored rows of the pinned journal run. */
+function journalChainRequests(rows: readonly IStoredRow[]): readonly IJournalChainRequest[] {
+  if (rows.length !== INTACT_ROWS) {
+    throw new Error(`the chain cases need ${INTACT_ROWS} stored rows, got ${rows.length}`);
+  }
+  const intact = rows.map(toChainRow);
+  const changedPrev = structuredClone(intact);
+  changedPrev[2] = { ...changedPrev[2], prev_hash: WRONG_HASH };
+  const changedPayload = structuredClone(intact);
+  changedPayload[1] = { ...changedPayload[1], payload: '{"tampered":true}' };
+  const changedHash = structuredClone(intact);
+  changedHash[3] = { ...changedHash[3], row_hash: CHANGED_HASH };
+  return [
+    { rows: [] },
+    { rows: intact },
+    { rows: [...LEGACY_PREFIX.map((row) => ({ ...row })), ...intact.map((row) => ({ ...row }))] },
+    { rows: [...intact.map((row) => ({ ...row })), { ...LEGACY_TAIL }] },
+    { rows: changedPrev },
+    { rows: changedPayload },
+    { rows: changedHash },
+    { long_chain: { rows: LONG_CHAIN_ROWS } },
+  ];
+}
+
+/** Runs in the snapshot: builds the seeded long chain and verifies every request with the pinned module. */
+const CHAIN_ADAPTER = `const [root, requestPath] = Deno.args;
+const request = JSON.parse(await Deno.readTextFile(requestPath));
+const { computePayloadDigest, computeRowHash, JOURNAL_CHAIN_GENESIS, verifyActivityChain } =
+  await import(new URL("file://" + root + "/packages/storage-sqlite/src/journal_integrity.ts").href);
+const LONG_BASE_MS = Date.UTC(2026, 0, 1);
+const longRows = (count) => {
+  const rows = [];
+  let prev = JOURNAL_CHAIN_GENESIS;
+  for (let index = 0; index < count; index += 1) {
+    const row = {
+      id: "long-" + index,
+      trace_id: "long-trace",
+      actor: "long-actor",
+      action_type: "long.action",
+      timestamp: new Date(LONG_BASE_MS + index).toISOString(),
+      payload: '{"i":' + index + "}",
+      prev_hash: prev,
+      row_hash: null,
+    };
+    const payloadDigest = computePayloadDigest(row.payload);
+    row.row_hash = computeRowHash(prev, {
+      id: row.id, trace_id: row.trace_id, actor: row.actor,
+      action_type: row.action_type, timestamp: row.timestamp, payload_digest: payloadDigest,
+    });
+    rows.push(row);
+    prev = row.row_hash;
+  }
+  return rows;
+};
+const headOf = (rows) => {
+  for (let index = rows.length - 1; index >= 0; index -= 1) {
+    if (rows[index].row_hash !== null) return rows[index].row_hash;
+  }
+  return JOURNAL_CHAIN_GENESIS;
+};
+const values = request.requests.map((item) => {
+  const rows = item.long_chain === undefined ? item.rows : longRows(item.long_chain.rows);
+  return { head_hash: headOf(rows), result: verifyActivityChain(rows) };
+});
+console.log("${RESULT_PREFIX}" + JSON.stringify(values));
+`;
+
+/** Runs the pinned verifier on every request. */
+export const pinnedChainRunner: TJournalChainRunner = async (
+  snapshot: string,
+  requests: readonly IJournalChainRequest[],
+): Promise<readonly IJournalChainValue[]> => {
+  const output = await runPinnedAdapter(snapshot, CHAIN_ADAPTER, JSON.stringify({ requests }), {});
+  const line = output.split("\n").findLast((text) => text.startsWith(RESULT_PREFIX));
+  if (line === undefined) throw new Error("the pinned chain adapter printed no result");
+  return JSON.parse(line.slice(RESULT_PREFIX.length));
+};
+
+/** Records the eight chain cases: the request and the pinned verifier value of each. */
+export async function recordJournalChainCases(
+  snapshot: string,
+  journalRunner: TJournalRunner,
+  chainRunner: TJournalChainRunner,
+): Promise<readonly IRecordedJournalChainCase[]> {
+  const rows = await journalRunner(snapshot, buildRequest());
+  checkRows(rows);
+  const requests = journalChainRequests(rows);
+  const values = await chainRunner(snapshot, requests);
+  if (values.length !== requests.length) {
+    throw new Error(`the chain runner returned ${values.length} values, expected ${requests.length}`);
+  }
+  return requests.map((request, index) => ({
+    id: JOURNAL_CHAIN_CASE_IDS[index],
+    input: `${JSON.stringify(request)}\n`,
+    observation: `${JSON.stringify(values[index])}\n`,
+  }));
+}
+
+/** The schema name of every journal-chain case. */
+export const JOURNAL_CHAIN_SCHEMA = CHAIN_CASE_SCHEMA;

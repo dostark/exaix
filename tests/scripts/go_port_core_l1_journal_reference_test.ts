@@ -6,14 +6,19 @@
  */
 import { assert, assertEquals, assertRejects } from "@std/assert";
 import {
+  type IJournalChainRequest,
   type IJournalRequest,
   type IStoredRow,
   JOURNAL_CASE_ID,
+  JOURNAL_CHAIN_CASE_IDS,
   JOURNAL_ENTRIES,
+  LONG_CHAIN_ROWS,
   recordJournalCase,
+  recordJournalChainCases,
   type TJournalRunner,
 } from "../../scripts/go_port/core_l1_journal_reference.ts";
 import { fakeJournalRunner } from "./helpers/go_port_core_l1_journal_fake.ts";
+import { fakeChainRunner } from "./helpers/go_port_journal_chain_fake.ts";
 
 const ASCII_MAX = 127;
 
@@ -97,4 +102,41 @@ Deno.test("go-port-core-l1-journal: the same run produces the same bytes", async
   const first = await recordJournalCase("snapshot", fakeJournalRunner);
   const second = await recordJournalCase("snapshot", fakeJournalRunner);
   assertEquals(first, second);
+});
+
+Deno.test("go-port-core-l1-journal: the chain cases cover the pinned row cases and the seeded long chain", async () => {
+  const recorded = await recordJournalChainCases("snapshot", fakeJournalRunner, fakeChainRunner);
+  assertEquals(recorded.map((entry) => entry.id), [...JOURNAL_CHAIN_CASE_IDS]);
+  const requests = recorded.map((entry) => JSON.parse(entry.input) as IJournalChainRequest);
+  const intact = requests[1].rows ?? [];
+  assertEquals(requests[0].rows, []);
+  assertEquals(intact.length, 4);
+  assertEquals(intact[0].prev_hash, "");
+  assertEquals(intact[1].prev_hash, intact[0].row_hash);
+  const prefix = requests[2].rows ?? [];
+  assertEquals(prefix.length, 6);
+  assertEquals(prefix.slice(0, 2).map((row) => row.row_hash), [null, null]);
+  assertEquals(prefix[2].prev_hash, "");
+  assertEquals(requests[3].rows?.at(-1)?.row_hash, null);
+  assertEquals(requests[4].rows?.[2].prev_hash, "0".repeat(64));
+  assert(requests[5].rows?.[1].payload !== intact[1].payload, "a changed payload");
+  assertEquals(requests[6].rows?.[3].row_hash, "f".repeat(64));
+  assertEquals(requests[7].long_chain, { rows: LONG_CHAIN_ROWS });
+});
+
+Deno.test("go-port-core-l1-journal: the chain cases are byte-identical on a second run", async () => {
+  const first = await recordJournalChainCases("snapshot", fakeJournalRunner, fakeChainRunner);
+  const second = await recordJournalChainCases("snapshot", fakeJournalRunner, fakeChainRunner);
+  assertEquals(first, second);
+  assertEquals(JSON.parse(first[0].observation).head_hash, "a".repeat(64));
+  assertEquals(JSON.parse(first[7].observation).head_hash, "b".repeat(64));
+});
+
+Deno.test("go-port-core-l1-journal: the chain cases refuse a run that stores another row count", async () => {
+  const drop: TJournalRunner = async (snapshot, request) => (await fakeJournalRunner(snapshot, request)).slice(1);
+  await assertRejects(
+    () => recordJournalChainCases("snapshot", drop, fakeChainRunner),
+    Error,
+    "the pinned service stored 3 rows",
+  );
 });
