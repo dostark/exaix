@@ -10,6 +10,7 @@ import { dirname, join, resolve } from "@std/path";
 import type { Opt, Reason } from "@exaix/core/types";
 import { argValue } from "./cli_args.ts";
 import { runPinnedAdapter } from "./core_l1_adapter.ts";
+import type { IStoredRow } from "./core_l1_journal_reference.ts";
 import { loadManifest, verifySnapshot } from "./conformance/generate.ts";
 import { assertTargetAllowed, cloneSnapshot } from "./preserve_snapshot.ts";
 
@@ -45,6 +46,28 @@ export interface IStorageManifest {
   readonly lockfile_sha256: string;
   readonly db_sha256: string;
   readonly expected: IJournalIntegrityResult;
+}
+
+/** The two command outcomes that the fixture records. */
+export type TVerifyOutcomeName = "verified" | "failed";
+
+/** One pinned command outcome row with its case name. */
+export interface IVerifyOutcomeCase {
+  readonly name: TVerifyOutcomeName;
+  readonly row: IStoredRow;
+}
+
+export type TVerifyOutcomeRunner = (
+  snapshot: string,
+  workDir: string,
+  source: string,
+) => Promise<readonly IVerifyOutcomeCase[]>;
+
+export interface IVerifyOutcomesManifest {
+  readonly schema_version: number;
+  readonly reference_revision: string;
+  readonly lockfile_sha256: string;
+  readonly cases: readonly IVerifyOutcomeCase[];
 }
 
 /** The pinned reference revision and lockfile that every fixture names. */
@@ -258,11 +281,174 @@ async function main(args: readonly string[]): Promise<number> {
   const snapshot = await acquireSnapshot(argValue(args, "snapshot"));
   try {
     await writeStorageReference(target, snapshot.path, pinnedStorageRunner);
+    await writeVerifyOutcomes(join(target, VERIFY_OUTCOMES_FILE), snapshot.path, pinnedVerifyOutcomeRunner);
   } finally {
     await snapshot.dispose();
   }
   console.log(`✅ ${target}`);
   return 0;
+}
+
+const VERIFY_OUTCOMES_FILE = "verify_outcome_rows.json";
+
+/** The 17 activity columns in table order. */
+const OUTCOME_COLUMNS: readonly (keyof IStoredRow)[] = [
+  "id",
+  "trace_id",
+  "actor",
+  "actor_type",
+  "agent_role",
+  "runner_kind",
+  "action_type",
+  "target",
+  "payload",
+  "prompt_tokens",
+  "completion_tokens",
+  "cost_usd",
+  "cache_read_tokens",
+  "cache_creation_tokens",
+  "timestamp",
+  "prev_hash",
+  "row_hash",
+];
+
+const VERIFY_OUTCOMES_ADAPTER = `const [root, requestPath] = Deno.args;
+const request = JSON.parse(await Deno.readTextFile(requestPath));
+const decoder = new TextDecoder();
+const run = async (cwd, args, expected, env) => {
+  const command = new Deno.Command("deno", {
+    args, cwd, clearEnv: true, env: env ?? request.env, stdout: "piped", stderr: "piped",
+  });
+  const result = await command.output();
+  if (result.code !== expected) {
+    throw new Error(args.join(" ") + " exited " + result.code + ": " + decoder.decode(result.stderr));
+  }
+  return result;
+};
+const copy = async (from, to) => {
+  const result = await new Deno.Command("cp", { args: ["-a", from, to] }).output();
+  if (!result.success) throw new Error("cp " + from + ": " + decoder.decode(result.stderr));
+};
+const { Database } = await import("@db/sqlite");
+const readLast = (path) => {
+  const db = new Database(path);
+  try {
+    db.exec("PRAGMA wal_checkpoint(TRUNCATE)");
+    return db.prepare("SELECT ${OUTCOME_COLUMNS.join(", ")} FROM activity ORDER BY rowid DESC LIMIT 1").get();
+  } finally {
+    db.close();
+  }
+};
+const base = request.workDir + "/base";
+await run(root, ["run", "-A", "scripts/deploy_workspace.ts", base, "--no-run"], 0);
+const results = [];
+for (const item of request.cases) {
+  const workspace = request.workDir + "/" + item.name;
+  await copy(base, workspace);
+  await Deno.mkdir(workspace + "/.exa", { recursive: true });
+  await Deno.copyFile(request.source, workspace + "/.exa/journal.db");
+  if (item.name === "failed") {
+    const db = new Database(workspace + "/.exa/journal.db");
+    const target = db.prepare("SELECT id FROM activity WHERE row_hash IS NOT NULL ORDER BY rowid LIMIT 1 OFFSET 2").get();
+    db.prepare("UPDATE activity SET payload = ? WHERE id = ?").run('{"a":2}', target.id);
+    db.exec("PRAGMA wal_checkpoint(TRUNCATE)");
+    db.close();
+  }
+  const config = ["[system]", 'root = "."', 'log_level = "info"', "", "[database]", "batch_max_size = 1", "batch_flush_ms = 10", ""].join("\\n");
+  await Deno.writeTextFile(workspace + "/exa.config.toml", config);
+  await run(workspace, ["run", "-A", "apps/exactl/main.ts", "log", "verify"], item.expect);
+  const row = readLast(workspace + "/.exa/journal.db");
+  if (row.action_type !== item.action) {
+    throw new Error(item.name + " appended " + row.action_type);
+  }
+  results.push({ name: item.name, row });
+}
+console.log("${RESULT_PREFIX}" + JSON.stringify(results));
+`;
+function forwardedEnv(): Record<string, string> {
+  const env: Record<string, string> = {
+    DENO_NO_UPDATE_CHECK: "1",
+    LD_LIBRARY_PATH: "",
+    GOOGLE_API_KEY: "qualification-dummy",
+  };
+  for (const name of ["HOME", "PATH", "DENO_DIR", "XDG_CACHE_HOME"]) {
+    const value = Deno.env.get(name);
+    if (value !== undefined) env[name] = value;
+  }
+  return env;
+}
+
+/** Runs the pinned CLI in deployed workspaces and returns the last row of each run. */
+const pinnedVerifyOutcomeRunner: TVerifyOutcomeRunner = async (
+  snapshot: string,
+  workDir: string,
+  source: string,
+): Promise<readonly IVerifyOutcomeCase[]> => {
+  const request = {
+    workDir,
+    source,
+    env: forwardedEnv(),
+    cases: [
+      { name: "verified", expect: 0, action: "journal.integrity.verified" },
+      { name: "failed", expect: 6, action: "journal.integrity.failed" },
+    ],
+  };
+  const output = await runPinnedAdapter(
+    snapshot,
+    VERIFY_OUTCOMES_ADAPTER,
+    JSON.stringify(request),
+    {},
+    ["--allow-write=" + workDir, "--allow-run"],
+  );
+  const line = output.split("\n").findLast((text) => text.startsWith(RESULT_PREFIX));
+  if (line === undefined) throw new Error("the verify outcome adapter printed no result");
+  return JSON.parse(line.slice(RESULT_PREFIX.length));
+};
+
+/** Records both outcome rows and renders the fixture document. */
+export async function recordVerifyOutcomes(
+  snapshot: string,
+  runner: TVerifyOutcomeRunner,
+): Promise<string> {
+  const workDir = await Deno.makeTempDir({ prefix: "verify-outcomes-" });
+  const source = join(
+    REPO_ROOT,
+    "exaix-go",
+    "internal",
+    "platform",
+    "journalstore",
+    "testdata",
+    "reference",
+    "ts_journal.db",
+  );
+  try {
+    const cases = await runner(snapshot, workDir, source);
+    const names = cases.map((item) => item.name);
+    if (names.join(",") !== "verified,failed") throw new Error("the outcome runner returned " + names.join(","));
+    for (const item of cases) {
+      const keys = Object.keys(item.row);
+      if (keys.join(",") !== OUTCOME_COLUMNS.join(",")) throw new Error(item.name + " has columns " + keys.join(","));
+    }
+    const manifest: IVerifyOutcomesManifest = {
+      schema_version: 1,
+      reference_revision: STORAGE_REFERENCE_REVISION,
+      lockfile_sha256: STORAGE_LOCKFILE_SHA256,
+      cases,
+    };
+    return `${JSON.stringify(manifest, null, 2)}\n`;
+  } finally {
+    await Deno.remove(workDir, { recursive: true }).catch(() => {});
+  }
+}
+
+/** Writes the outcome fixture. Identical runs produce identical bytes. */
+async function writeVerifyOutcomes(
+  target: string,
+  snapshot: string,
+  runner: TVerifyOutcomeRunner,
+): Promise<void> {
+  const fixture = await recordVerifyOutcomes(snapshot, runner);
+  await Deno.writeTextFile(target, fixture);
 }
 
 if (import.meta.main) Deno.exit(await main(Deno.args));

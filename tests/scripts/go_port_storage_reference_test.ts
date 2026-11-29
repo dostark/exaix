@@ -6,16 +6,23 @@
  */
 import { assert, assertEquals, assertThrows } from "@std/assert";
 import { join } from "@std/path";
+import type { IStoredRow } from "../../scripts/go_port/core_l1_journal_reference.ts";
 import {
   assertReferenceRevision,
   type IStorageManifest,
   recordStorageReference,
+  recordVerifyOutcomes,
   STORAGE_LOCKFILE_SHA256,
   STORAGE_REFERENCE_REVISION,
   writeStorageReference,
 } from "../../scripts/go_port/storage_reference.ts";
 import { DOMAIN_EVENTS_MODULE, renderDomainEventsExport } from "../../scripts/go_port/domain_events_exports.ts";
-import { FAKE_RESULT, FAKE_SCHEMA, fakeStorageRunner } from "./helpers/go_port_storage_fake.ts";
+import {
+  FAKE_RESULT,
+  FAKE_SCHEMA,
+  fakeStorageRunner,
+  fakeVerifyOutcomeRunner,
+} from "./helpers/go_port_storage_fake.ts";
 
 const REPO_ROOT = join(import.meta.dirname ?? ".", "..", "..");
 
@@ -69,4 +76,31 @@ Deno.test("go-port-storage: the event export is byte-identical on a second run",
     join(REPO_ROOT, "exaix-go", "port", "inventory", "domain_events_exports.json"),
   );
   assertEquals(committed, first);
+});
+
+Deno.test("go-port-storage: the verify outcome fixture is byte-identical on a second run", async () => {
+  const first = await recordVerifyOutcomes("snapshot", fakeVerifyOutcomeRunner);
+  const second = await recordVerifyOutcomes("snapshot", fakeVerifyOutcomeRunner);
+  assertEquals(first, second);
+  const parsed = JSON.parse(first) as { cases: readonly { name: string; row: IStoredRow }[] };
+  assertEquals(parsed.cases.map((entry) => entry.name), ["verified", "failed"]);
+  assertEquals(Object.keys(parsed.cases[0].row), [
+    "id",
+    "trace_id",
+    "actor",
+    "actor_type",
+    "agent_role",
+    "runner_kind",
+    "action_type",
+    "target",
+    "payload",
+    "prompt_tokens",
+    "completion_tokens",
+    "cost_usd",
+    "cache_read_tokens",
+    "cache_creation_tokens",
+    "timestamp",
+    "prev_hash",
+    "row_hash",
+  ]);
 });
