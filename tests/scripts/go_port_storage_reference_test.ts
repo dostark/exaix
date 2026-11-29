@@ -14,7 +14,10 @@ import {
   STORAGE_REFERENCE_REVISION,
   writeStorageReference,
 } from "../../scripts/go_port/storage_reference.ts";
+import { DOMAIN_EVENTS_MODULE, renderDomainEventsExport } from "../../scripts/go_port/domain_events_exports.ts";
 import { FAKE_RESULT, FAKE_SCHEMA, fakeStorageRunner } from "./helpers/go_port_storage_fake.ts";
+
+const REPO_ROOT = join(import.meta.dirname ?? ".", "..", "..");
 
 Deno.test("go-port-storage: a second run is byte-identical", async () => {
   const first = await recordStorageReference("snapshot", fakeStorageRunner);
@@ -50,4 +53,20 @@ Deno.test("go-port-storage: the writer commits exactly three files", async () =>
   } finally {
     await Deno.remove(target, { recursive: true }).catch(() => {});
   }
+});
+
+Deno.test("go-port-storage: the event export is byte-identical on a second run", async () => {
+  const source = await Deno.readTextFile(join(REPO_ROOT, DOMAIN_EVENTS_MODULE));
+  const first = renderDomainEventsExport(source);
+  const second = renderDomainEventsExport(source);
+  assertEquals(first, second);
+  const parsed = JSON.parse(first) as { events: readonly { key: string; value: string }[] };
+  assertEquals(parsed.events.length, 377);
+  assertEquals(new Set(parsed.events.map((entry) => entry.value)).size, parsed.events.length);
+  const values = parsed.events.map((entry) => entry.value);
+  assertEquals(values, [...values].sort());
+  const committed = await Deno.readTextFile(
+    join(REPO_ROOT, "exaix-go", "port", "inventory", "domain_events_exports.json"),
+  );
+  assertEquals(committed, first);
 });

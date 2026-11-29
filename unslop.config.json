@@ -1733,6 +1733,7 @@
           "extraEntries": [
             "scripts/go_port/conformance/publish_core_l1.ts",
             "scripts/go_port/conformance/publish_journal_chain.ts",
+            "scripts/go_port/domain_events_exports.ts",
             "scripts/go_port/exaport/src/main.ts",
             "apps/exactl/tests/helpers/approval_hang_probe.ts",
             "scripts/backup_repo.ts",
