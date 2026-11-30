@@ -5,11 +5,11 @@
  * @description Creates a standalone, deployable Exaix workspace including config and migrations.
  *
  * Usage:
- *   deno run -A scripts/deploy_workspace.ts --destination <path> [options]
+ *   deno run -A scripts/deploy_workspace.ts [--destination <path> | <path>] [options]
  *
  * Options:
- *   --destination <path>  Required. The output directory for the deployed workspace.
- *   --no-run              Skip executing the post-deployment setup (migration/scaffold).
+ *   --destination <path>  The output directory for the deployed workspace. Default: ~/Exaix.
+ *   --no-run, -n          Skip executing the post-deployment setup (migration/scaffold).
  */
 
 import { parse } from "@std/flags";
@@ -26,6 +26,14 @@ export interface IDenoConfigShape {
   lint?: { plugins?: string[] };
   tasks?: Record<string, string>;
 }
+
+/** The settings one deploy run takes from its command line. */
+export interface IDeployArgs {
+  destination: string;
+  noRun: boolean;
+}
+
+const DEPLOY_USAGE = "usage: deploy_workspace.ts [--destination <path> | <path>] [--no-run]";
 
 export const WORKSPACE_COPY_DIRS: readonly string[] = [
   "packages",
@@ -239,14 +247,28 @@ async function run(cmd: string[], options: { cwd?: string; env?: Record<string, 
   return status.success;
 }
 
-async function main() {
-  const flags = parse(Deno.args, {
+/** Reads the command line. An argument the deploy cannot honor throws, so no deploy starts. */
+export function parseDeployArgs(args: string[], homeDir: string): IDeployArgs {
+  const flags = parse(args, {
     boolean: ["no-run"],
+    string: ["destination", "_"],
+    collect: ["destination"],
     alias: { "no-run": "n" },
+    unknown: (arg: string) => {
+      if (arg.startsWith("-")) throw new Error(`unknown option: ${arg}\n${DEPLOY_USAGE}`);
+      return true;
+    },
   });
+  const given = [...flags.destination, ...flags._].map(String);
+  if (given.length > 1) throw new Error(`more than one destination: ${given.join(", ")}\n${DEPLOY_USAGE}`);
+  if (given[0] === "") throw new Error(`destination path is empty\n${DEPLOY_USAGE}`);
+  return { destination: resolve(given[0] ?? join(homeDir, "Exaix")), noRun: flags["no-run"] };
+}
+
+async function main() {
+  const { destination: dest, noRun } = parseDeployArgs(Deno.args, Deno.env.get("HOME") || ".");
 
   const repoRoot = resolve(join(dirname(fromFileUrl(import.meta.url)), ".."));
-  const dest = resolve(flags._[0] as string || join(Deno.env.get("HOME") || ".", "Exaix"));
   await assertDistinctDeploymentRoots(repoRoot, dest);
 
   console.log(`Deploying Exaix workspace to: ${dest}`);
@@ -312,7 +334,7 @@ async function main() {
   }
 
   // 3. Post-deploy tasks
-  if (!flags["no-run"]) {
+  if (!noRun) {
     console.log(`Caching Solo runtime entries and running setup in ${dest}...`);
     // Cache only the Solo runtime entries. exaix-team/apps/mcp-server/main.ts (which statically
     // imports @exaix-team/mcp-server) is not copied into a Solo deploy at all; `exactl mcp`
