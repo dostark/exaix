@@ -83,7 +83,7 @@ Deno.test("go-port-storage: the verify outcome fixture is byte-identical on a se
   const second = await recordVerifyOutcomes("snapshot", fakeVerifyOutcomeRunner);
   assertEquals(first, second);
   const parsed = JSON.parse(first) as { cases: readonly { name: string; row: IStoredRow }[] };
-  assertEquals(parsed.cases.map((entry) => entry.name), ["verified", "failed"]);
+  assertEquals(parsed.cases.map((entry) => entry.name), ["verified", "failed", "escaped"]);
   assertEquals(Object.keys(parsed.cases[0].row), [
     "id",
     "trace_id",

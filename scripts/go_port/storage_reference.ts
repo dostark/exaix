@@ -48,8 +48,8 @@ export interface IStorageManifest {
   readonly expected: IJournalIntegrityResult;
 }
 
-/** The two command outcomes that the fixture records. */
-export type TVerifyOutcomeName = "verified" | "failed";
+/** The command outcomes that the fixture records, in fixture order. */
+export type TVerifyOutcomeName = "verified" | "failed" | "escaped";
 
 /** One pinned command outcome row with its case name. */
 export interface IVerifyOutcomeCase {
@@ -347,10 +347,15 @@ for (const item of request.cases) {
   await copy(base, workspace);
   await Deno.mkdir(workspace + "/.exa", { recursive: true });
   await Deno.copyFile(request.source, workspace + "/.exa/journal.db");
-  if (item.name === "failed") {
+  if (item.name !== "verified") {
     const db = new Database(workspace + "/.exa/journal.db");
     const target = db.prepare("SELECT id FROM activity WHERE row_hash IS NOT NULL ORDER BY rowid LIMIT 1 OFFSET 2").get();
-    db.prepare("UPDATE activity SET payload = ? WHERE id = ?").run('{"a":2}', target.id);
+    if (item.name === "failed") {
+      db.prepare("UPDATE activity SET payload = ? WHERE id = ?").run('{"a":2}', target.id);
+    } else {
+      // A row id that JSON encoders disagree about: HTML characters and a line separator.
+      db.prepare("UPDATE activity SET id = ? WHERE id = ?").run("a&b<c>" + String.fromCharCode(0x2028) + "d", target.id);
+    }
     db.exec("PRAGMA wal_checkpoint(TRUNCATE)");
     db.close();
   }
@@ -391,6 +396,7 @@ const pinnedVerifyOutcomeRunner: TVerifyOutcomeRunner = async (
     cases: [
       { name: "verified", expect: 0, action: "journal.integrity.verified" },
       { name: "failed", expect: 6, action: "journal.integrity.failed" },
+      { name: "escaped", expect: 6, action: "journal.integrity.failed" },
     ],
   };
   const output = await runPinnedAdapter(
@@ -405,7 +411,9 @@ const pinnedVerifyOutcomeRunner: TVerifyOutcomeRunner = async (
   return JSON.parse(line.slice(RESULT_PREFIX.length));
 };
 
-/** Records both outcome rows and renders the fixture document. */
+const VERIFY_OUTCOME_NAMES: readonly TVerifyOutcomeName[] = ["verified", "failed", "escaped"];
+
+/** Records every outcome row and renders the fixture document. */
 export async function recordVerifyOutcomes(
   snapshot: string,
   runner: TVerifyOutcomeRunner,
@@ -424,7 +432,9 @@ export async function recordVerifyOutcomes(
   try {
     const cases = await runner(snapshot, workDir, source);
     const names = cases.map((item) => item.name);
-    if (names.join(",") !== "verified,failed") throw new Error("the outcome runner returned " + names.join(","));
+    if (names.join(",") !== VERIFY_OUTCOME_NAMES.join(",")) {
+      throw new Error("the outcome runner returned " + names.join(","));
+    }
     for (const item of cases) {
       const keys = Object.keys(item.row);
       if (keys.join(",") !== OUTCOME_COLUMNS.join(",")) throw new Error(item.name + " has columns " + keys.join(","));

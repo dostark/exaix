@@ -64,7 +64,7 @@ function fakeOutcomeRow(actionType: string): IStoredRow {
   };
 }
 
-/** Returns the two outcome cases without deploying a workspace. */
+/** Returns the outcome cases without deploying a workspace. */
 export const fakeVerifyOutcomeRunner: TVerifyOutcomeRunner = (
   _snapshot: string,
   _workDir: string,
@@ -73,4 +73,5 @@ export const fakeVerifyOutcomeRunner: TVerifyOutcomeRunner = (
   Promise.resolve([
     { name: "verified", row: fakeOutcomeRow("journal.integrity.verified") },
     { name: "failed", row: fakeOutcomeRow("journal.integrity.failed") },
+    { name: "escaped", row: fakeOutcomeRow("journal.integrity.failed") },
   ]);
