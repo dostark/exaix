@@ -41,9 +41,14 @@ export const fakeStorageRunner: TStorageRunner = (): Promise<IRecordedStorage> =
     expected: FAKE_RESULT,
   });
 
-/** One fake stored row with every activity column in table order. */
-function fakeOutcomeRow(actionType: string): IStoredRow {
-  return {
+async function sha256Hex(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(digest)).map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/** One fake stored row with every activity column in table order and the hash that binds it. */
+async function fakeOutcomeRow(actionType: string): Promise<IStoredRow> {
+  const row: IStoredRow = {
     // The identity and clock differ on every call, as a real command run's do.
     id: crypto.randomUUID(),
     trace_id: crypto.randomUUID(),
@@ -61,19 +66,20 @@ function fakeOutcomeRow(actionType: string): IStoredRow {
     cache_creation_tokens: null,
     timestamp: new Date(Date.now() + Math.floor(Math.random() * 1000)).toISOString(),
     prev_hash: "a".repeat(64),
-    row_hash: "b".repeat(64),
+    row_hash: "",
   };
+  const preimage = [row.prev_hash, row.id, row.trace_id, row.actor, row.action_type, row.timestamp];
+  return { ...row, row_hash: await sha256Hex([...preimage, await sha256Hex(row.payload)].join("\n")) };
 }
 
 /** Returns the outcome cases without deploying a workspace. */
-export const fakeVerifyOutcomeRunner: TVerifyOutcomeRunner = (
+export const fakeVerifyOutcomeRunner: TVerifyOutcomeRunner = async (
   _snapshot: string,
   _workDir: string,
   _source: string,
-): Promise<readonly IVerifyOutcomeCase[]> =>
-  Promise.resolve([
-    { name: "verified", row: fakeOutcomeRow("journal.integrity.verified") },
-    { name: "failed", row: fakeOutcomeRow("journal.integrity.failed") },
-    { name: "escaped", row: fakeOutcomeRow("journal.integrity.failed") },
-    { name: "damaged_head", row: fakeOutcomeRow("journal.integrity.failed") },
-  ]);
+): Promise<readonly IVerifyOutcomeCase[]> => [
+  { name: "verified", row: await fakeOutcomeRow("journal.integrity.verified") },
+  { name: "failed", row: await fakeOutcomeRow("journal.integrity.failed") },
+  { name: "escaped", row: await fakeOutcomeRow("journal.integrity.failed") },
+  { name: "damaged_head", row: await fakeOutcomeRow("journal.integrity.failed") },
+];

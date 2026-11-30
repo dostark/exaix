@@ -5,7 +5,7 @@
  * verifies the committed fixtures.
  * @architectural-layer Test
  */
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import { assert, assertEquals, assertRejects, assertThrows } from "@std/assert";
 import { join } from "@std/path";
 import type { IStoredRow } from "../../scripts/go_port/core_l1_journal_reference.ts";
 import {
@@ -143,4 +143,16 @@ Deno.test("go-port-storage: the verify outcome rows keep the column order and a 
     const preimage = [row.prev_hash, row.id, row.trace_id, row.actor, row.action_type, row.timestamp, payload];
     assert(row.row_hash === await sha256Hex(new TextEncoder().encode(preimage.join("\n"))), row.id);
   }
+});
+
+Deno.test("go-port-storage: a pinned row hash that does not bind its row stops the recorder", async () => {
+  const tampered: TVerifyOutcomeRunner = async (snapshot, workDir, source) => {
+    const cases = await fakeVerifyOutcomeRunner(snapshot, workDir, source);
+    return cases.map((item, index) => index === 1 ? { ...item, row: { ...item.row, row_hash: "b".repeat(64) } } : item);
+  };
+  await assertRejects(
+    () => recordVerifyOutcomes("snapshot", tampered, "source"),
+    Error,
+    "failed row hash does not bind",
+  );
 });

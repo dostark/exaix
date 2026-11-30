@@ -450,20 +450,20 @@ function normalizedIdentity(index: number): { id: string; trace_id: string; time
 
 const textBytes = (text: string): Uint8Array => new TextEncoder().encode(text);
 
-/** Replaces the identity and clock of a row and recomputes the row hash over the pinned preimage. */
-async function normalizeOutcomeRow(row: IStoredRow, index: number): Promise<IStoredRow> {
+/** The row hash over the pinned preimage. */
+async function outcomeRowHash(row: IStoredRow): Promise<string> {
+  const payloadDigest = await sha256Hex(textBytes(row.payload));
+  const preimage = [row.prev_hash, row.id, row.trace_id, row.actor, row.action_type, row.timestamp, payloadDigest];
+  return await sha256Hex(textBytes(preimage.join("\n")));
+}
+
+/** Normalizes the identity and clock. The pinned hash must bind first, so no differing hash is hidden. */
+async function normalizeOutcomeRow(row: IStoredRow, index: number, name: TVerifyOutcomeName): Promise<IStoredRow> {
+  if (row.row_hash !== await outcomeRowHash(row)) {
+    throw new Error(`the pinned ${name} row hash does not bind its row`);
+  }
   const next: IStoredRow = { ...row, ...normalizedIdentity(index) };
-  const payloadDigest = await sha256Hex(textBytes(next.payload));
-  const preimage = [
-    next.prev_hash,
-    next.id,
-    next.trace_id,
-    next.actor,
-    next.action_type,
-    next.timestamp,
-    payloadDigest,
-  ];
-  return { ...next, row_hash: await sha256Hex(textBytes(preimage.join("\n"))) };
+  return { ...next, row_hash: await outcomeRowHash(next) };
 }
 
 /** Records every outcome row from the given journal and renders the fixture document. */
@@ -483,7 +483,7 @@ export async function recordVerifyOutcomes(
     for (const [index, item] of recorded.entries()) {
       const keys = Object.keys(item.row);
       if (keys.join(",") !== OUTCOME_COLUMNS.join(",")) throw new Error(item.name + " has columns " + keys.join(","));
-      cases.push({ name: item.name, row: await normalizeOutcomeRow(item.row, index) });
+      cases.push({ name: item.name, row: await normalizeOutcomeRow(item.row, index, item.name) });
     }
     const manifest: IVerifyOutcomesManifest = {
       schema_version: 1,
