@@ -18,7 +18,7 @@ interface IDomainEventExport {
 }
 
 /** The pinned catalog module. */
-export const DOMAIN_EVENTS_MODULE = "packages/core/src/events/domain_event_types.ts";
+const DOMAIN_EVENTS_MODULE = "packages/core/src/events/domain_event_types.ts";
 
 const CATALOG_NAME = "DomainEventType";
 const DEFAULT_TARGET = join("exaix-go", "port", "inventory", "domain_events_exports.json");

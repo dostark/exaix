@@ -44,8 +44,9 @@ export const fakeStorageRunner: TStorageRunner = (): Promise<IRecordedStorage> =
 /** One fake stored row with every activity column in table order. */
 function fakeOutcomeRow(actionType: string): IStoredRow {
   return {
-    id: "00000000-0000-4000-8000-0000000000a1",
-    trace_id: "00000000-0000-4000-8000-0000000000a2",
+    // The identity and clock differ on every call, as a real command run's do.
+    id: crypto.randomUUID(),
+    trace_id: crypto.randomUUID(),
     actor: "system",
     actor_type: null,
     agent_role: null,
@@ -58,7 +59,7 @@ function fakeOutcomeRow(actionType: string): IStoredRow {
     cost_usd: 0,
     cache_read_tokens: null,
     cache_creation_tokens: null,
-    timestamp: "2026-11-29T10:00:00.000Z",
+    timestamp: new Date(Date.now() + Math.floor(Math.random() * 1000)).toISOString(),
     prev_hash: "a".repeat(64),
     row_hash: "b".repeat(64),
   };

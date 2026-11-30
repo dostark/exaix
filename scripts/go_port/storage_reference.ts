@@ -2,8 +2,9 @@
 /**
  * @module GoPortStorageReference
  * @path scripts/go_port/storage_reference.ts
- * @description Records the pinned journal.db schema and a journal written by the pinned DatabaseService.
- * The fixture is content-addressed and a second run produces the same bytes.
+ * @description Records the pinned journal.db schema and default pragmas, a journal written by the pinned
+ * DatabaseService, and the rows that the pinned verify command appends. The manifest holds a digest of
+ * each file and a second run produces the same bytes.
  * Usage: deno run -A scripts/go_port/storage_reference.ts [--snapshot=<dir>] [--target=<dir>]
  */
 import { dirname, join, resolve } from "@std/path";
@@ -35,7 +36,7 @@ export interface IRecordedStorage {
 export interface IStorageReference {
   readonly schema: string;
   readonly journal: Uint8Array;
-  readonly manifest: string;
+  readonly expected: IJournalIntegrityResult;
 }
 
 export type TStorageRunner = (snapshot: string, runDir: string) => Promise<IRecordedStorage>;
@@ -44,7 +45,8 @@ export interface IStorageManifest {
   readonly schema_version: number;
   readonly reference_revision: string;
   readonly lockfile_sha256: string;
-  readonly db_sha256: string;
+  /** The lowercase SHA-256 of every other committed fixture file, by name. */
+  readonly files: Readonly<Record<string, string>>;
   readonly expected: IJournalIntegrityResult;
 }
 
@@ -128,7 +130,13 @@ const describe = (name) => {
   }));
   return { name, columns, indexes, foreign_keys: foreign };
 };
-const schema = { schema_version: 1, tables: tables.map(describe) };
+const defaults = await import(new URL("file://" + root + "/packages/core/src/types/constants.ts").href);
+const defaultPragmas = {
+  journal_mode: defaults.DEFAULT_DATABASE_JOURNAL_MODE,
+  foreign_keys: defaults.DEFAULT_DATABASE_FOREIGN_KEYS,
+  busy_timeout_ms: defaults.DEFAULT_DATABASE_BUSY_TIMEOUT_MS,
+};
+const schema = { schema_version: 1, default_pragmas: defaultPragmas, tables: tables.map(describe) };
 db.close();
 console.log("${RESULT_PREFIX}" + JSON.stringify({ schema: JSON.stringify(schema, null, 2) + "\\n", expected }));`;
 
@@ -167,8 +175,9 @@ const CALLS = [
   ["system", "request.cancelled", null, {}, "trace-cancel", { costUsd: 0 }],
 ];
 
-async function buildRequest(runDir: string): Promise<object> {
-  const migration = await Deno.readTextFile(join(REPO_ROOT, "migrations", "001_init.sql"));
+/** Builds the adapter request. The migration is the one of the snapshot, never of the working tree. */
+export async function buildRequest(snapshot: string, runDir: string): Promise<object> {
+  const migration = await Deno.readTextFile(join(snapshot, "migrations", "001_init.sql"));
   const ids: string[] = [];
   for (let index = 0; index < CALLS.length; index += 1) {
     ids.push("00000000-0000-4000-8000-" + String(index + 1).padStart(12, "0"));
@@ -197,7 +206,7 @@ const pinnedStorageRunner: TStorageRunner = async (
   const output = await runPinnedAdapter(
     snapshot,
     ADAPTER,
-    JSON.stringify(await buildRequest(runDir)),
+    JSON.stringify(await buildRequest(snapshot, runDir)),
     { EXA_TEST_MODE: "0" },
     ["--allow-write=" + runDir],
   );
@@ -223,32 +232,45 @@ export function assertReferenceRevision(revision: string): void {
   }
 }
 
-/** Records the schema and the journal through the runner and builds the manifest. */
+/** Records the schema and the journal through the runner. */
 export async function recordStorageReference(snapshot: string, runner: TStorageRunner): Promise<IStorageReference> {
   assertReferenceRevision(STORAGE_REFERENCE_REVISION);
   const runDir = await Deno.makeTempDir({ prefix: "storage-reference-" });
   try {
     const recorded = await runner(snapshot, runDir);
-    const manifest: IStorageManifest = {
-      schema_version: 1,
-      reference_revision: STORAGE_REFERENCE_REVISION,
-      lockfile_sha256: STORAGE_LOCKFILE_SHA256,
-      db_sha256: await sha256Hex(recorded.journal),
-      expected: recorded.expected,
-    };
-    return { schema: recorded.schema, journal: recorded.journal, manifest: JSON.stringify(manifest, null, 2) + "\n" };
+    return { schema: recorded.schema, journal: recorded.journal, expected: recorded.expected };
   } finally {
     await Deno.remove(runDir, { recursive: true }).catch(() => {});
   }
 }
 
-/** Writes the three committed fixture files. */
-export async function writeStorageReference(target: string, snapshot: string, runner: TStorageRunner): Promise<void> {
+/** Writes the committed fixture files. The outcome rows come from the journal that this run wrote. */
+export async function writeStorageReference(
+  target: string,
+  snapshot: string,
+  runner: TStorageRunner,
+  outcomeRunner: TVerifyOutcomeRunner,
+): Promise<void> {
   const recorded = await recordStorageReference(snapshot, runner);
   await Deno.mkdir(target, { recursive: true });
-  await Deno.writeTextFile(join(target, "storage_schema.json"), recorded.schema);
-  await Deno.writeFile(join(target, "ts_journal.db"), recorded.journal);
-  await Deno.writeTextFile(join(target, "ts_journal.json"), recorded.manifest);
+  const journalPath = resolve(join(target, "ts_journal.db"));
+  const schemaBytes = new TextEncoder().encode(recorded.schema);
+  await Deno.writeFile(join(target, "storage_schema.json"), schemaBytes);
+  await Deno.writeFile(journalPath, recorded.journal);
+  const outcomes = new TextEncoder().encode(await recordVerifyOutcomes(snapshot, outcomeRunner, journalPath));
+  await Deno.writeFile(join(target, VERIFY_OUTCOMES_FILE), outcomes);
+  const manifest: IStorageManifest = {
+    schema_version: 2,
+    reference_revision: STORAGE_REFERENCE_REVISION,
+    lockfile_sha256: STORAGE_LOCKFILE_SHA256,
+    files: {
+      "storage_schema.json": await sha256Hex(schemaBytes),
+      "ts_journal.db": await sha256Hex(recorded.journal),
+      [VERIFY_OUTCOMES_FILE]: await sha256Hex(outcomes),
+    },
+    expected: recorded.expected,
+  };
+  await Deno.writeTextFile(join(target, "ts_journal.json"), JSON.stringify(manifest, null, 2) + "\n");
 }
 
 interface IVerifiedSnapshot {
@@ -280,8 +302,7 @@ async function main(args: readonly string[]): Promise<number> {
   const target = resolve(argValue(args, "target") ?? join(REPO_ROOT, DEFAULT_TARGET));
   const snapshot = await acquireSnapshot(argValue(args, "snapshot"));
   try {
-    await writeStorageReference(target, snapshot.path, pinnedStorageRunner);
-    await writeVerifyOutcomes(join(target, VERIFY_OUTCOMES_FILE), snapshot.path, pinnedVerifyOutcomeRunner);
+    await writeStorageReference(target, snapshot.path, pinnedStorageRunner, pinnedVerifyOutcomeRunner);
   } finally {
     await snapshot.dispose();
   }
@@ -413,31 +434,52 @@ const pinnedVerifyOutcomeRunner: TVerifyOutcomeRunner = async (
 
 const VERIFY_OUTCOME_NAMES: readonly TVerifyOutcomeName[] = ["verified", "failed", "escaped"];
 
-/** Records every outcome row and renders the fixture document. */
+/** The identity and clock that replace the ones a command run chooses, per case. */
+function normalizedIdentity(index: number): { id: string; trace_id: string; timestamp: string } {
+  const suffix = String(index + 1).padStart(2, "0");
+  return {
+    id: "00000000-0000-4000-8000-0000000000e" + suffix.slice(-1),
+    trace_id: "00000000-0000-4000-8000-0000000000f" + suffix.slice(-1),
+    timestamp: "2026-02-03T04:05:06.000Z",
+  };
+}
+
+const textBytes = (text: string): Uint8Array => new TextEncoder().encode(text);
+
+/** Replaces the identity and clock of a row and recomputes the row hash over the pinned preimage. */
+async function normalizeOutcomeRow(row: IStoredRow, index: number): Promise<IStoredRow> {
+  const next: IStoredRow = { ...row, ...normalizedIdentity(index) };
+  const payloadDigest = await sha256Hex(textBytes(next.payload));
+  const preimage = [
+    next.prev_hash,
+    next.id,
+    next.trace_id,
+    next.actor,
+    next.action_type,
+    next.timestamp,
+    payloadDigest,
+  ];
+  return { ...next, row_hash: await sha256Hex(textBytes(preimage.join("\n"))) };
+}
+
+/** Records every outcome row from the given journal and renders the fixture document. */
 export async function recordVerifyOutcomes(
   snapshot: string,
   runner: TVerifyOutcomeRunner,
+  source: string,
 ): Promise<string> {
   const workDir = await Deno.makeTempDir({ prefix: "verify-outcomes-" });
-  const source = join(
-    REPO_ROOT,
-    "exaix-go",
-    "internal",
-    "platform",
-    "journalstore",
-    "testdata",
-    "reference",
-    "ts_journal.db",
-  );
   try {
-    const cases = await runner(snapshot, workDir, source);
-    const names = cases.map((item) => item.name);
+    const recorded = await runner(snapshot, workDir, source);
+    const names = recorded.map((item) => item.name);
     if (names.join(",") !== VERIFY_OUTCOME_NAMES.join(",")) {
       throw new Error("the outcome runner returned " + names.join(","));
     }
-    for (const item of cases) {
+    const cases: IVerifyOutcomeCase[] = [];
+    for (const [index, item] of recorded.entries()) {
       const keys = Object.keys(item.row);
       if (keys.join(",") !== OUTCOME_COLUMNS.join(",")) throw new Error(item.name + " has columns " + keys.join(","));
+      cases.push({ name: item.name, row: await normalizeOutcomeRow(item.row, index) });
     }
     const manifest: IVerifyOutcomesManifest = {
       schema_version: 1,
@@ -449,16 +491,6 @@ export async function recordVerifyOutcomes(
   } finally {
     await Deno.remove(workDir, { recursive: true }).catch(() => {});
   }
-}
-
-/** Writes the outcome fixture. Identical runs produce identical bytes. */
-async function writeVerifyOutcomes(
-  target: string,
-  snapshot: string,
-  runner: TVerifyOutcomeRunner,
-): Promise<void> {
-  const fixture = await recordVerifyOutcomes(snapshot, runner);
-  await Deno.writeTextFile(target, fixture);
 }
 
 if (import.meta.main) Deno.exit(await main(Deno.args));

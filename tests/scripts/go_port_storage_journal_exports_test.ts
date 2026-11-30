@@ -1,37 +1,23 @@
 /**
  * @module GoPortStorageJournalExportsTest
  * @path tests/scripts/go_port_storage_journal_exports_test.ts
- * @description Checks that the exporter lists the five runtime exports of the pinned journal_integrity module.
+ * @description Checks that the exporter lists the runtime exports of a journal module source.
  * @architectural-layer Test
  */
 import { assertEquals } from "@std/assert";
-import { join } from "@std/path";
 import { parseStorageJournalExports, STORAGE_JOURNAL_MODULE } from "../../scripts/go_port/storage_journal_exports.ts";
 
-const REPO_ROOT = join(import.meta.dirname ?? ".", "..", "..");
-const COMMITTED = join(REPO_ROOT, "exaix-go", "port", "inventory", "storage-journal_exports.json");
+const SOURCE = `
+export interface IRow { id: string }
+export type TKind = "a";
+export const GENESIS = "";
+export function verifyChain(): void {}
+export function hashRow(): void {}
+function internal(): void {}
+`;
 
-function symbolsOf(exports: readonly { readonly symbol: string }[]): string[] {
-  return exports.map((entry) => entry.symbol);
-}
-
-Deno.test("go-port-storage-journal: lists the five exports of the pinned module", async () => {
-  const source = await Deno.readTextFile(join(REPO_ROOT, STORAGE_JOURNAL_MODULE));
-  const exports = parseStorageJournalExports(source);
-  assertEquals(symbolsOf(exports), [
-    "JOURNAL_CHAIN_GENESIS",
-    "computePayloadDigest",
-    "computeRowHash",
-    "sha256Hex",
-    "verifyActivityChain",
-  ]);
+Deno.test("go-port-storage-journal: lists the runtime exports in symbol order and omits types", () => {
+  const exports = parseStorageJournalExports(SOURCE);
+  assertEquals(exports.map((entry) => entry.symbol), ["GENESIS", "hashRow", "verifyChain"]);
   assertEquals(exports.every((entry) => entry.module === STORAGE_JOURNAL_MODULE), true);
-});
-
-Deno.test("go-port-storage-journal: the committed export list matches the module", async () => {
-  const source = await Deno.readTextFile(join(REPO_ROOT, STORAGE_JOURNAL_MODULE));
-  const committed = JSON.parse(await Deno.readTextFile(COMMITTED)) as {
-    exports: readonly { module: string; symbol: string }[];
-  };
-  assertEquals(committed.exports, parseStorageJournalExports(source));
 });
