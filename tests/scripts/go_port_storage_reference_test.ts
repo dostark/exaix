@@ -118,7 +118,7 @@ Deno.test("go-port-storage: the verify outcome rows keep the column order and a 
   const parsed = JSON.parse(await recordVerifyOutcomes("snapshot", fakeVerifyOutcomeRunner, "source")) as {
     cases: readonly { name: string; row: IStoredRow }[];
   };
-  assertEquals(parsed.cases.map((entry) => entry.name), ["verified", "failed", "escaped"]);
+  assertEquals(parsed.cases.map((entry) => entry.name), ["verified", "failed", "escaped", "damaged_head"]);
   assertEquals(Object.keys(parsed.cases[0].row), [
     "id",
     "trace_id",

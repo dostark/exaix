@@ -51,7 +51,7 @@ export interface IStorageManifest {
 }
 
 /** The command outcomes that the fixture records, in fixture order. */
-export type TVerifyOutcomeName = "verified" | "failed" | "escaped";
+export type TVerifyOutcomeName = "verified" | "failed" | "escaped" | "damaged_head";
 
 /** One pinned command outcome row with its case name. */
 export interface IVerifyOutcomeCase {
@@ -373,6 +373,9 @@ for (const item of request.cases) {
     const target = db.prepare("SELECT id FROM activity WHERE row_hash IS NOT NULL ORDER BY rowid LIMIT 1 OFFSET 2").get();
     if (item.name === "failed") {
       db.prepare("UPDATE activity SET payload = ? WHERE id = ?").run('{"a":2}', target.id);
+    } else if (item.name === "damaged_head") {
+      // A last row hash that is no digest: the pinned writer links to it all the same.
+      db.exec("UPDATE activity SET row_hash = 'NOTHEX' WHERE rowid = (SELECT max(rowid) FROM activity)");
     } else {
       // A row id that JSON encoders disagree about: HTML characters and a line separator.
       db.prepare("UPDATE activity SET id = ? WHERE id = ?").run("a&b<c>" + String.fromCharCode(0x2028) + "d", target.id);
@@ -418,6 +421,7 @@ const pinnedVerifyOutcomeRunner: TVerifyOutcomeRunner = async (
       { name: "verified", expect: 0, action: "journal.integrity.verified" },
       { name: "failed", expect: 6, action: "journal.integrity.failed" },
       { name: "escaped", expect: 6, action: "journal.integrity.failed" },
+      { name: "damaged_head", expect: 6, action: "journal.integrity.failed" },
     ],
   };
   const output = await runPinnedAdapter(
@@ -432,7 +436,7 @@ const pinnedVerifyOutcomeRunner: TVerifyOutcomeRunner = async (
   return JSON.parse(line.slice(RESULT_PREFIX.length));
 };
 
-const VERIFY_OUTCOME_NAMES: readonly TVerifyOutcomeName[] = ["verified", "failed", "escaped"];
+const VERIFY_OUTCOME_NAMES: readonly TVerifyOutcomeName[] = ["verified", "failed", "escaped", "damaged_head"];
 
 /** The identity and clock that replace the ones a command run chooses, per case. */
 function normalizedIdentity(index: number): { id: string; trace_id: string; timestamp: string } {

@@ -75,4 +75,5 @@ export const fakeVerifyOutcomeRunner: TVerifyOutcomeRunner = (
     { name: "verified", row: fakeOutcomeRow("journal.integrity.verified") },
     { name: "failed", row: fakeOutcomeRow("journal.integrity.failed") },
     { name: "escaped", row: fakeOutcomeRow("journal.integrity.failed") },
+    { name: "damaged_head", row: fakeOutcomeRow("journal.integrity.failed") },
   ]);
