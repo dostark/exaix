@@ -115,10 +115,10 @@ Deno.test({
 
 const GO_FIXTURES_ACTION = "./.github/actions/checkout-go-fixtures";
 const GO_FIXTURES_JOB_COUNT = 2;
-const GO_FIXTURES_TOKEN = "${{ secrets.EXAIX_GO_PAT || secrets.GH_PAT }}";
+const GO_FIXTURES_TOKEN = "${{ secrets.GH_PAT }}";
 
 Deno.test({
-  name: "every Go fixtures checkout falls back to GH_PAT when EXAIX_GO_PAT is unset",
+  name: "every Go fixtures checkout reads its token from GH_PAT",
   ignore: !HAS_WORKFLOWS,
   fn: async () => {
     const jobs = (await workflowJobs()).filter((job) => job.steps.some((step) => step.uses === GO_FIXTURES_ACTION));
