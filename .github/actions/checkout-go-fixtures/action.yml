@@ -23,6 +23,9 @@ runs:
         path: exaix-go
         token: ${{ inputs.token }}
         persist-credentials: false
+        # The bootstrap test fixture checks out GO_BOOTSTRAP, an ancestor that a
+        # shallow clone does not contain.
+        fetch-depth: 0
 
     - name: Register the Go checkout as a submodule
       if: steps.gitlink.outputs.sha != ''
