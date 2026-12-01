@@ -15,6 +15,7 @@ const REPO_ROOT = join(dirname(fromFileUrl(import.meta.url)), "..", "..");
 const WORKFLOWS_DIR = join(REPO_ROOT, ".github", "workflows");
 const TEAM_INIT = "git submodule update --init --depth 1 exaix-team";
 const TEAM_INIT_ANY = /git submodule update --init[^\n]*exaix-team/;
+const TEAM_INIT_URL = "https://x-access-token:${{ secrets.GH_PAT }}@github.com/dostark/exaix-team.git";
 const ENGINE_INIT = "git submodule update --init --depth 1 unslop-ts";
 const ENGINE_STEP_NAME = "Init unslop-ts submodule";
 const EXPECTED_JOB_COUNT = 12;
@@ -127,6 +128,19 @@ Deno.test({
     for (const job of jobs) {
       const step = job.steps.find((candidate) => candidate.uses === GO_FIXTURES_ACTION);
       if (step?.with?.token !== GO_FIXTURES_TOKEN) offenders.push(`${job.file}:${job.job}`);
+    }
+    assertEquals(offenders, []);
+  },
+});
+
+Deno.test({
+  name: "every team-submodule init reads its token from GH_PAT",
+  ignore: !HAS_WORKFLOWS,
+  fn: async () => {
+    const offenders: string[] = [];
+    for (const job of (await workflowJobs()).filter(initsTeam)) {
+      const step = job.steps.find((candidate) => TEAM_INIT_ANY.test(candidate.run ?? ""));
+      if (!(step?.run ?? "").includes(TEAM_INIT_URL)) offenders.push(`${job.file}:${job.job}`);
     }
     assertEquals(offenders, []);
   },
