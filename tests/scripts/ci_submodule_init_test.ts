@@ -115,6 +115,7 @@ Deno.test({
 });
 
 const GO_FIXTURES_ACTION = "./.github/actions/checkout-go-fixtures";
+const GO_FIXTURES_ACTION_FILE = join(REPO_ROOT, ".github", "actions", "checkout-go-fixtures", "action.yml");
 const GO_FIXTURES_JOB_COUNT = 2;
 const GO_FIXTURES_TOKEN = "${{ secrets.GH_PAT }}";
 
@@ -130,6 +131,15 @@ Deno.test({
       if (step?.with?.token !== GO_FIXTURES_TOKEN) offenders.push(`${job.file}:${job.job}`);
     }
     assertEquals(offenders, []);
+  },
+});
+
+Deno.test({
+  name: "the Go fixtures action checks out the full history for the bootstrap commit",
+  ignore: !HAS_WORKFLOWS,
+  fn: async () => {
+    const text = await Deno.readTextFile(GO_FIXTURES_ACTION_FILE);
+    assertStringIncludes(text, "fetch-depth: 0");
   },
 });
 
