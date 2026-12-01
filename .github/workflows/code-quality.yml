@@ -33,7 +33,7 @@ jobs:
 
       - name: "Init team submodule"
         run: |
-          git config --local submodule.exaix-team.url "https://x-access-token:${{ secrets.EXAIX_TEAM_PAT }}@github.com/dostark/exaix-team.git"
+          git config --local submodule.exaix-team.url "https://x-access-token:${{ secrets.GH_PAT }}@github.com/dostark/exaix-team.git"
           git submodule update --init --depth 1 exaix-team
 
       - name: "Init unslop-ts submodule"
@@ -247,7 +247,7 @@ jobs:
 
       - name: "Init team submodule"
         run: |
-          git config --local submodule.exaix-team.url "https://x-access-token:${{ secrets.EXAIX_TEAM_PAT }}@github.com/dostark/exaix-team.git"
+          git config --local submodule.exaix-team.url "https://x-access-token:${{ secrets.GH_PAT }}@github.com/dostark/exaix-team.git"
           git submodule update --init --depth 1 exaix-team
 
       - name: "Init unslop-ts submodule"
