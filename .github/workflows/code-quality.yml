@@ -256,7 +256,10 @@ jobs:
       - name: "Checkout Go reference fixtures"
         uses: ./.github/actions/checkout-go-fixtures
         with:
-          token: ${{ secrets.EXAIX_GO_PAT }}
+          # EXAIX_GO_PAT is not provisioned yet; GH_PAT already reads the private
+          # exaix-dev-docs repo and is the working fallback. Remove the fallback
+          # once a dedicated exaix-go secret exists.
+          token: ${{ secrets.EXAIX_GO_PAT || secrets.GH_PAT }}
 
       - name: "Setup Deno"
         uses: denoland/setup-deno@v2

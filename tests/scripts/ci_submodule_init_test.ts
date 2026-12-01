@@ -33,9 +33,15 @@ if (!HAS_WORKFLOWS || !HAS_DOCKER_FILES || !HAS_DEVCONTAINER) {
   );
 }
 
+interface IStepInputs {
+  readonly token?: string;
+}
+
 interface IStep {
   readonly name?: string;
   readonly run?: string;
+  readonly uses?: string;
+  readonly with?: IStepInputs;
 }
 
 interface IWorkflow {
@@ -102,6 +108,25 @@ Deno.test({
       const text = await Deno.readTextFile(join(WORKFLOWS_DIR, entry.name));
       const lines = text.split("\n").filter((line) => /unslop/i.test(line) && line.includes("secrets."));
       if (lines.length > 0) offenders.push(entry.name);
+    }
+    assertEquals(offenders, []);
+  },
+});
+
+const GO_FIXTURES_ACTION = "./.github/actions/checkout-go-fixtures";
+const GO_FIXTURES_JOB_COUNT = 2;
+const GO_FIXTURES_TOKEN = "${{ secrets.EXAIX_GO_PAT || secrets.GH_PAT }}";
+
+Deno.test({
+  name: "every Go fixtures checkout falls back to GH_PAT when EXAIX_GO_PAT is unset",
+  ignore: !HAS_WORKFLOWS,
+  fn: async () => {
+    const jobs = (await workflowJobs()).filter((job) => job.steps.some((step) => step.uses === GO_FIXTURES_ACTION));
+    assertEquals(jobs.length, GO_FIXTURES_JOB_COUNT);
+    const offenders: string[] = [];
+    for (const job of jobs) {
+      const step = job.steps.find((candidate) => candidate.uses === GO_FIXTURES_ACTION);
+      if (step?.with?.token !== GO_FIXTURES_TOKEN) offenders.push(`${job.file}:${job.job}`);
     }
     assertEquals(offenders, []);
   },
