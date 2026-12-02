@@ -137,3 +137,49 @@ Deno.test({
     });
   },
 });
+
+const LIVE_BINARY = argValue(Deno.args, "live-with");
+const LiveReceipt = z.object({
+  id: z.number().int(),
+  baseline: z.string().regex(/^[0-9a-f]{64}$/),
+  wal_sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  committed_frames: z.number().int().positive(),
+  get: z.string(),
+  history: z.string(),
+});
+
+Deno.test({
+  name: "live configuration reference reads the pinned commit without publishing fixtures",
+  ignore: SNAPSHOT === undefined || LIVE_BINARY === undefined,
+  async fn(): Promise<void> {
+    if (SNAPSHOT === undefined || LIVE_BINARY === undefined) throw new Error("supply the snapshot and Go binary");
+    await withTempDir(async (dir) => {
+      const target = join(dir, "must-stay-absent");
+      const command = await new Deno.Command(Deno.execPath(), {
+        args: [
+          "run",
+          "-A",
+          "--cached-only",
+          "--frozen",
+          join(CHECKOUT, "scripts/go_port/config_store_reference.ts"),
+          "--snapshot=" + SNAPSHOT,
+          "--live-with=" + LIVE_BINARY,
+          "--target=" + target,
+        ],
+        stdout: "piped",
+        stderr: "piped",
+        signal: AbortSignal.timeout(90_000),
+      }).output();
+      const decode = new TextDecoder();
+      assertEquals(command.code, 0, decode.decode(command.stderr));
+      const receipt = LiveReceipt.parse(JSON.parse(decode.decode(command.stdout)));
+      assertEquals(receipt.id, 2);
+      assertEquals(receipt.get, "2500\n");
+      assertEquals(HistoryRows.parse(JSON.parse(receipt.history)), [
+        { id: receipt.id, value: "2500" },
+        { id: 1, value: "1500" },
+      ]);
+      await assertRejects(() => Deno.lstat(target), Deno.errors.NotFound);
+    });
+  },
+});

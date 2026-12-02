@@ -4,12 +4,13 @@
  * @path scripts/go_port/config_store_reference.ts
  * @description Records pinned configuration commands and publishes an immutable fixture generation.
  * @architectural-layer Script
- * Usage: deno run -A scripts/go_port/config_store_reference.ts --snapshot=<dir> [--target=<dir>]
+ * Usage: deno run -A scripts/go_port/config_store_reference.ts --snapshot=<dir> [--target=<dir> | --live-with=<binary>]
  */
 import { dirname, join, resolve } from "@std/path";
 import { z } from "zod";
 import { argValue } from "./cli_args.ts";
 import { CONFIG_STORE_CASES, type IConfigStoreCase } from "./config_store_cases.ts";
+import { readLiveConfigStore } from "./config_store_live.ts";
 import { loadManifest, verifySnapshot } from "./conformance/generate.ts";
 import type { ISnapshotManifest } from "./conformance/generate.ts";
 import { runPinnedAdapter } from "./core_l1_adapter.ts";
@@ -342,5 +343,12 @@ export async function writeConfigStoreReference(snapshot: string, target: string
 if (import.meta.main) {
   const snapshot = argValue(Deno.args, "snapshot");
   if (snapshot === undefined || snapshot.length === 0) throw new Error("supply --snapshot=<verified checkout>");
-  console.log(await writeConfigStoreReference(snapshot, argValue(Deno.args, "target") ?? DEFAULT_TARGET));
+  const binary = argValue(Deno.args, "live-with");
+  if (binary === undefined) {
+    console.log(await writeConfigStoreReference(snapshot, argValue(Deno.args, "target") ?? DEFAULT_TARGET));
+  } else {
+    const source = resolve(snapshot);
+    await verifyConfigStoreSnapshot(source, await loadManifest());
+    console.log(JSON.stringify(await readLiveConfigStore(source, binary)));
+  }
 }
