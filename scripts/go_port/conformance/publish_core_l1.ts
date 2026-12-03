@@ -81,6 +81,7 @@ function fail(message: string): never {
 }
 
 async function readCorpus(): Promise<IRecordedCorpus> {
+  // SAFETY: CASES_PATH is the checked-in core-l1 corpus. Version, suite, reference, and IDs are validated below.
   const corpus = JSON.parse(await Deno.readTextFile(CASES_PATH)) as IRecordedCorpus;
   if (corpus.schema_version !== 2 || corpus.suite !== SUITE) fail("the recorded corpus has the wrong version or suite");
   if (corpus.reference.parent !== CORE_L1_REFERENCE) fail("the recorded corpus has the wrong parent");

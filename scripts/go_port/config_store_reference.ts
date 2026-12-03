@@ -251,7 +251,7 @@ async function recordCases(snapshot: string, output: string, scratch: string): P
     snapshot,
     ADAPTER,
     JSON.stringify({ cases, output, scratch }),
-    { EXA_TEST_MODE: "0", EXAIX_EDITION: "solo", NO_COLOR: "1", LC_ALL: "C", TZ: "UTC" },
+    { EXA_TEST_MODE: "0", NO_COLOR: "1", LC_ALL: "C", TZ: "UTC" },
     ["--allow-write=" + output + "," + scratch, "--allow-run=" + Deno.execPath()],
   );
   const line = result.split("\n").findLast((part) => part.startsWith(RESULT_PREFIX));

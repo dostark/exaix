@@ -148,6 +148,7 @@ export const pinnedProcessRunner: TProcessRunner = async (
       timeoutMs: spec.timeoutMs,
     });
     const output = await runPinnedAdapter(snapshot, ADAPTER, request, {}, ["--allow-run"]);
+    // SAFETY: ADAPTER prints one JSON object matching IAdapterResult. Fields are checked below.
     const result = JSON.parse(output) as IAdapterResult;
     if (!result.ok || result.code === undefined || result.stdout === undefined || result.stderr === undefined) {
       throw new Error(`${spec.id}: the pinned child outcome is ${result.kind ?? "unknown"}`);

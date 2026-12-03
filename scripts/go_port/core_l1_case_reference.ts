@@ -8,6 +8,7 @@
 import { join, relative } from "@std/path";
 import type { Opt, Reason } from "@exaix/core/types";
 import { runPinnedAdapter } from "./core_l1_adapter.ts";
+import { isBoolean, isNumber, isObjectValue, isString } from "./value_guards.ts";
 
 /** A JSON value in a recorded observation. */
 export type TJson = string | number | boolean | null | TJson[] | IJsonObject;
@@ -125,6 +126,7 @@ async function collectTree(base: string, directory: string, out: Record<string, 
     }
     if (!entry.isFile) fail(`unsupported seed entry ${entry.name}`);
     const data = await Deno.readFile(full);
+    // SAFETY: Deno.readFile returns a Uint8Array backed by an ArrayBuffer compatible with BufferSource.
     const digest = await crypto.subtle.digest("SHA-256", data as BufferSource);
     out[relative(base, full).split("\\").join("/")] = Array.from(new Uint8Array(digest))
       .map((byte) => byte.toString(HEX_RADIX).padStart(2, "0")).join("");
@@ -138,18 +140,19 @@ async function seedDigest(seed: readonly ICoreL1SeedFile[]): Promise<Record<stri
 }
 
 function parseObject(text: string, field: string): IJsonObject {
+  // SAFETY: JSON.parse returns a valid JSON value. Object shape is enforced by isObjectValue and Array.isArray below.
   const value = JSON.parse(text) as TJson;
-  if (typeof value !== "object" || value === null || Array.isArray(value)) fail(`${field} is not an object`);
+  if (!isObjectValue(value) || Array.isArray(value)) fail(`${field} is not an object`);
   return value;
 }
 
 function asString(value: Opt<TJson, Reason.OptionalInput>, field: string): string {
-  if (typeof value !== "string") fail(`${field} is not a string`);
+  if (!isString(value)) fail(`${field} is not a string`);
   return value;
 }
 
 function asBoolean(value: Opt<TJson, Reason.OptionalInput>, field: string): boolean {
-  if (typeof value !== "boolean") fail(`${field} is not a boolean`);
+  if (!isBoolean(value)) fail(`${field} is not a boolean`);
   return value;
 }
 
@@ -203,10 +206,12 @@ function seedsOf(entry: IRecordedFixture, input: IJsonObject): ICoreL1SeedFile[]
   }
   if (entry.id.startsWith(CONTEXT_PREFIX)) {
     if (!Array.isArray(input.files)) fail(`${entry.id}.files is not a list`);
-    return (input.files as IContextFile[]).map((file) => ({
+    // SAFETY: input.files is verified as an array above. Each element is narrowed via asString and isNumber.
+    const files = input.files as IContextFile[];
+    return files.map((file) => ({
       path: asString(file.path, `${entry.id}.files.path`),
       content: asString(file.content, `${entry.id}.files.content`),
-      mtime_ms: typeof file.mtime_ms === "number" ? file.mtime_ms : undefined,
+      mtime_ms: isNumber(file.mtime_ms) ? file.mtime_ms : undefined,
     }));
   }
   return [];
@@ -240,8 +245,8 @@ function blueprintObservation(observed: IJsonObject): IBlueprintObservation {
   const warnings = observed.warnings;
   return {
     outcome: asString(observed.outcome, "blueprint.outcome"),
-    loaded: typeof loaded === "object" && loaded !== null && !Array.isArray(loaded) ? loaded : undefined,
-    error: typeof error === "object" && error !== null && !Array.isArray(error)
+    loaded: isObjectValue(loaded) && !Array.isArray(loaded) ? loaded : undefined,
+    error: isObjectValue(error) && !Array.isArray(error)
       ? {
         kind: error.kind,
         paths: Array.isArray(error.paths) ? error.paths : [],
@@ -301,6 +306,7 @@ async function promptBudgetCases(repoRoot: string): Promise<ICoreL1ExtraCase[]> 
     ["explicit-disabled", "prompt-budget-disabled"],
   ]);
   const out: ICoreL1ExtraCase[] = [];
+  // SAFETY: fixture.cases is verified as an array above. Each item name is validated by asString below.
   for (const item of fixture.cases as IJsonObject[]) {
     const name = asString(item.name, "prompt_budget.case.name");
     const id = wanted.get(name);
@@ -395,12 +401,14 @@ async function recordConfigWriteCase(snapshot: string): Promise<ICoreL1ExtraCase
       {},
       ["--allow-write", `--allow-write=${root}`],
     );
+    // SAFETY: CONFIG_WRITE_ADAPTER emits one JSON object matching TJson.
+    const result = JSON.parse(output) as TJson;
     return {
       id: "config-toml-writes",
       operation: "config-writes",
       seed: [],
       request: { steps: [{ kind: "ensure" }, { kind: "update", entry: PORTAL_ENTRY, created: CREATED_TIME }] },
-      result: JSON.parse(output) as TJson,
+      result,
       after: await treeDigest(root),
     };
   } finally {
@@ -429,12 +437,14 @@ async function recordFragmentCase(snapshot: string): Promise<ICoreL1ExtraCase> {
       }),
       {},
     );
+    // SAFETY: FRAGMENT_ADAPTER emits one JSON object matching TJson.
+    const result = JSON.parse(output) as TJson;
     return {
       id: "blueprint-fragments",
       operation: "blueprint-fragments",
       seed,
       request: { role: FRAGMENT_ROLE },
-      result: JSON.parse(output) as TJson,
+      result,
       after: await treeDigest(root),
     };
   } finally {
@@ -453,6 +463,8 @@ async function recordCardCase(snapshot: string): Promise<ICoreL1ExtraCase> {
       {},
       ["--allow-write", `--allow-write=${root}`],
     );
+    // SAFETY: CARD_ADAPTER emits one JSON object matching TJson.
+    const result = JSON.parse(output) as TJson;
     return {
       id: "context-card-notes",
       operation: "context-card",
@@ -462,7 +474,7 @@ async function recordCardCase(snapshot: string): Promise<ICoreL1ExtraCase> {
         notes: OPERATOR_NOTES,
         memory: CARD_MEMORY,
       },
-      result: JSON.parse(output) as TJson,
+      result,
       after: await treeDigest(root),
     };
   } finally {

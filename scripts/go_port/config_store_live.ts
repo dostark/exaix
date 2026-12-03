@@ -244,7 +244,7 @@ export async function readLiveConfigStore(snapshot: string, binary: string): Pro
       snapshot,
       source: LIVE_WRITER,
       request: JSON.stringify({ root }),
-      env: { EXAIX_EDITION: "solo", NO_COLOR: "1", TZ: "UTC" },
+      env: { NO_COLOR: "1", TZ: "UTC" },
       permissions: ["--allow-write=" + root],
     }, (options) => queryWithWriter(options, binary, scratch, root));
   } finally {

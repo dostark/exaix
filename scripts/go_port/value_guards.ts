@@ -16,6 +16,11 @@ export function isNumber(value: unknown): value is number {
   return typeof value === "number";
 }
 
+/** True when the value is a boolean. */
+export function isBoolean(value: unknown): value is boolean {
+  return typeof value === "boolean";
+}
+
 /** True when the value is an array or a record, and not null. */
 export function isObjectValue(value: unknown): value is object {
   return typeof value === "object" && value !== null;
