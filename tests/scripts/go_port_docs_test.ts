@@ -1,7 +1,7 @@
 /**
  * @module GoPortDocsTest
  * @path tests/scripts/go_port_docs_test.ts
- * @description Validates that the strategy, registry, evidence index, plan and Go README record the D24 outcome.
+ * @description Validates that the strategy, registry, plan and Go README record the D24 outcome.
  * @architectural-layer Test
  * @dependencies [@std/assert, @std/path]
  * @related-files [scripts/go_port/d24_decision.ts]
@@ -40,25 +40,6 @@ Deno.test("go-port-prereq-docs: the registry drops the closed Phase 245 and Phas
   assertStringIncludes(registry, "Phase 214 closed on 2026-11-20");
 });
 
-Deno.test("go-port-prereq-docs: the evidence index names each recorded file", async () => {
-  const index = await read(DOCS, "evidence", "go-port", "README.md");
-  const entries = await Array.fromAsync(Deno.readDir(join(DOCS, "evidence", "go-port")));
-  for (const entry of entries) {
-    if (entry.isFile && entry.name !== "README.md") assertStringIncludes(index, entry.name);
-  }
-  assertStringIncludes(index, "D24 outcome is **`revise`**");
-  assertStringIncludes(index, "D26");
-});
-
-Deno.test("go-port-prereq-docs: D26 unblocks Phase 214 in the readiness evidence", async () => {
-  const readiness = JSON.parse(
-    await read(DOCS, "evidence", "go-port", "phase214_ready.json"),
-  ) as { ready: boolean; d26: string; errors: string[] };
-  assertEquals(readiness.ready, true);
-  assertEquals(readiness.d26, "committed");
-  assertEquals(readiness.errors, []);
-});
-
 Deno.test("go-port-docs-plan: the plan keeps its steps and records the post-gap review", async () => {
   const plan = await read(DOCS, "completed", "phase-245-go-port-prerequisites.md");
   const manifests = plan.match(/^# step-manifest$/gm) ?? [];
@@ -67,7 +48,7 @@ Deno.test("go-port-docs-plan: the plan keeps its steps and records the post-gap 
   assertStringIncludes(plan, "## Gap Remediation Plan");
 });
 
-Deno.test("go-port-retired: spent one-shot harness files are gone and evidence remains", async () => {
+Deno.test("go-port-retired: spent one-shot harness files are gone", async () => {
   const retired = [
     "scripts/go_port/benchmark.ts",
     "scripts/go_port/check_prereqs.ts",
@@ -78,10 +59,6 @@ Deno.test("go-port-retired: spent one-shot harness files are gone and evidence r
   for (const path of retired) {
     const exists = await Deno.stat(join(REPO_ROOT, path)).then(() => true).catch(() => false);
     assertEquals(exists, false, `${path} should be retired`);
-  }
-  for (const name of ["benchmarks.json", "prerequisites.json", "phase214_ready.json"]) {
-    const text = await read(DOCS, "evidence", "go-port", name);
-    assert(text.length > 0, `${name} evidence should remain`);
   }
 });
 

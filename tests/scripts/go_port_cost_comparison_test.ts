@@ -7,7 +7,7 @@
  * @related-files [scripts/go_port/cost_comparison.ts]
  */
 
-import { assertEquals, assertStringIncludes, assertThrows } from "@std/assert";
+import { assertEquals, assertThrows } from "@std/assert";
 import {
   type IActivityHours,
   type ICostComparison,
@@ -140,13 +140,10 @@ Deno.test("cost-comparison-conversion: a conversion needs both arms and a comple
   );
 });
 
-Deno.test("cost-comparison-real: the committed evidence keeps both dry-run arms", async () => {
-  const evidence = await Deno.readTextFile(
-    new URL("../../exaix-dev-docs/evidence/go-port/cost_comparison.json", import.meta.url),
-  );
-  assertStringIncludes(evidence, "converter-assisted");
-  assertStringIncludes(evidence, "agent-only");
-  assertStringIncludes(evidence, "dry-run");
-  assertStringIncludes(evidence, "spend_usd");
-  assertStringIncludes(evidence, "time_log");
+Deno.test("cost-comparison-fixture: a recorded two-arm dry-run document validates", async () => {
+  const recorded = await Deno.readTextFile(new URL("./fixtures/go_port/cost_comparison.json", import.meta.url));
+  const doc = JSON.parse(recorded) as ICostComparison;
+  validateCostComparison(doc);
+  assertEquals(new Set(doc.packages.map((entry) => entry.arm)), new Set(["converter-assisted", "agent-only"]));
+  assertEquals(doc.packages.every((entry) => entry.extent === "dry-run"), true);
 });

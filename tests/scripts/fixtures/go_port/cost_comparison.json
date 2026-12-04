@@ -1,0 +1,95 @@
+{
+  "selection": {
+    "criteria": "small leaf package with existing tests and no native dependency",
+    "packages": [
+      "packages/shared",
+      "packages/ai-google"
+    ]
+  },
+  "packages": [
+    {
+      "package": "packages/shared",
+      "arm": "converter-assisted",
+      "extent": "dry-run",
+      "hours": {
+        "tool_development": 0,
+        "ts_preparation": 0.00005,
+        "review": 0,
+        "test_repair": 0,
+        "parity_debugging": 0,
+        "marker_resolution": 0
+      },
+      "time_log": [],
+      "spend_usd": 0,
+      "total": 0.00005,
+      "hazards": [],
+      "construct_family": "utility"
+    },
+    {
+      "package": "packages/shared",
+      "arm": "agent-only",
+      "extent": "dry-run",
+      "hours": {
+        "tool_development": 0,
+        "ts_preparation": 0.000048,
+        "review": 0,
+        "test_repair": 0,
+        "parity_debugging": 0,
+        "marker_resolution": 0
+      },
+      "time_log": [],
+      "spend_usd": 0,
+      "total": 0.000048,
+      "hazards": [],
+      "construct_family": "utility"
+    },
+    {
+      "package": "packages/ai-google",
+      "arm": "converter-assisted",
+      "extent": "dry-run",
+      "hours": {
+        "tool_development": 0,
+        "ts_preparation": 0.000056,
+        "review": 0,
+        "test_repair": 0,
+        "parity_debugging": 0,
+        "marker_resolution": 0
+      },
+      "time_log": [],
+      "spend_usd": 0,
+      "total": 0.000056,
+      "hazards": [
+        "barrel-import",
+        "deno-api"
+      ],
+      "construct_family": "provider"
+    },
+    {
+      "package": "packages/ai-google",
+      "arm": "agent-only",
+      "extent": "dry-run",
+      "hours": {
+        "tool_development": 0,
+        "ts_preparation": 0.000055,
+        "review": 0,
+        "test_repair": 0,
+        "parity_debugging": 0,
+        "marker_resolution": 0
+      },
+      "time_log": [],
+      "spend_usd": 0,
+      "total": 0.000055,
+      "hazards": [
+        "barrel-import",
+        "deno-api"
+      ],
+      "construct_family": "provider"
+    }
+  ],
+  "extrapolation": {
+    "low": 0.000209,
+    "high": 0.000418,
+    "unit": "agent-hours",
+    "basis": "tool-only dry-run pilot; agent effort is not measured"
+  }
+}
