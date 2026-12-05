@@ -242,6 +242,9 @@ Commit (plan-step — spans submodule plan doc + parent code)
       whose module IS the plan doc uses the gitlink arrow `→ `exaix-dev-docs`` — never the
       internal `exaix-dev-docs/planning/<phase>.md` path (not a parent staged file — the
       gate rejects it with "not among this commit's changed files").
+  25a. A commit that only moves a submodule pointer runs no parent markdown gate. When the
+      step changed markdown inside a code submodule (for example `exaix-go/docs/`), run
+      `deno task check:md-path` before the commit. Otherwise the next parent `.md` commit fails.
   26. If the user's saved preference forbids a `plan:` field, skip `commit_plan_step.ts`: commit the
       submodule plan doc first, then the parent (code and pointer) with ordinary structured
       messages. Keep the `→ path` done-marks. Otherwise:

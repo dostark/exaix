@@ -81,7 +81,9 @@ Assertion sensitivity — a test that cannot fail is worse than no test
   stops anyone looking. THE CANARY RULE — mandatory for every new or edited test: before
   calling it done, break what it names (delete the line, invert the condition, drop the
   flag), re-run, confirm red, restore. Stayed green? It tests nothing the name claims —
-  fix the test. Record subtle canaries in the commit body/docstring.
+  fix the test. First confirm that the break applied (`git diff --stat` shows it) and that
+  the red is an assertion failure, not a compile or type error. Record subtle canaries in
+  the commit body/docstring.
 
   RED FROM TS2307 IS NOT ASSERTION EVIDENCE. #tdd-workflow's RED accepts "module not
   found" for a new file — that proves the import path is wired, not that assertions

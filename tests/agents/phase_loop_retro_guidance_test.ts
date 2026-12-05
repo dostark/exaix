@@ -160,3 +160,20 @@ Deno.test("Agent docs: test and review skills reject historical phase assertions
     "committed baseline",
   ]);
 });
+
+Deno.test("Agent docs: next-steps runs the markdown path check for submodule markdown behind a pointer-only commit", async () => {
+  requireAll(await skill("next-steps"), "next-steps", [
+    "only moves a submodule pointer runs no parent markdown gate",
+    "`deno task check:md-path` before the commit",
+  ]);
+});
+
+Deno.test("Agent docs: the canary confirms the break applied and review-phase-code keeps host-blocked steps last", async () => {
+  requireAll(await skill("test-development"), "test-development", [
+    "confirm that the break applied (`git diff --stat` shows it)",
+  ]);
+  requireAll(await skill("review-phase-code"), "review-phase-code", [
+    "needs an environment the review lacks",
+    "let no other step's `depends_on` name it",
+  ]);
+});

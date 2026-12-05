@@ -85,7 +85,8 @@ Do / Don't
 - ✅ Run Phase 5 on input/auth/path/secrets/external-payload steps.
 - ✅ Include a numbered gap summary table.
 - ✅ Write remediation steps in the full §F template.
-- ✅ Add a §3D documentation step last on interface/schema changes.
+- ✅ Add a §3D documentation step last on interface/schema changes. Only a step that needs
+  an environment the review lacks may follow it.
 - ✅ Bump the version and update frontmatter Status.
 - ✅ End every remediation step with a step-manifest; verify with
   `deno run --allow-read scripts/check_step_manifests.ts <plan>`.
@@ -338,6 +339,10 @@ pre-commit gate rejects the commit with "A phase
 plan step is missing or has an invalid step-manifest" otherwise, at commit time only. Author criteria as
 `- [ ] <text>` and tests as `` `<name>` `` (aspirational, no `→` path) — #next-steps rewrites
 met items to the done form; the gate blocks any `- [ ]` left in a committed step.
+
+A remediation step that needs an environment the review lacks (a host, a credential, an
+owner action) must not gate the other steps. Put it after the §3D documentation step, and
+let no other step's `depends_on` name it.
 
 ### Phase 10 — Finalize
 
