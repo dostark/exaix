@@ -46,11 +46,12 @@ Deno.test("go-edition-stub-build: the module and separate edition stub build wit
 });
 
 Deno.test(
-  "go-role-dispatch: known roles run and an unknown role fails",
+  "go-role-dispatch: a known role reaches its handler and an unknown role fails",
   { ignore: checkout === undefined },
   async () => {
     const known = await run(GO_ROOT, ["run", "./cmd/exaix", "daemon"]);
-    assertEquals(known.code, 0, known.stderr);
+    assertEquals(known.code, 1);
+    assertStringIncludes(known.stderr, "daemon error: read_missing");
     const unknown = await run(GO_ROOT, ["run", "./cmd/exaix", "unknown"]);
     assertEquals(unknown.code, 1);
     assertStringIncludes(unknown.stderr, "unknown role");

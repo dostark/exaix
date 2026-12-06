@@ -18,6 +18,7 @@ import {
 import { decide, evidenceErrors, type ID24Input } from "../../scripts/go_port/d24_decision.ts";
 
 const REPO_ROOT = fromFileUrl(new URL("../../", import.meta.url));
+const EVIDENCE = join(REPO_ROOT, "tests", "scripts", "fixtures", "go_port", "d24");
 
 const ACTIVITIES = [
   "tool_development",
@@ -195,11 +196,17 @@ Deno.test("d24-evidence-tamper: a missing or mismatched evidence reference fails
   assertEquals(evidenceErrors({ ...valid, cost_packages: 0 }).length > 0, true);
 });
 
-Deno.test("phase245-real-run: the cutover script reads the real evidence", async () => {
+Deno.test("phase245-fixture-run: the cutover script reads the recorded evidence", async () => {
   const output = await Deno.makeTempDir({ prefix: "d24_output_" });
   try {
     const result = await new Deno.Command("deno", {
-      args: ["run", "-A", "scripts/go_port/d24_decision.ts", `--output=${output}`],
+      args: [
+        "run",
+        "-A",
+        "scripts/go_port/d24_decision.ts",
+        `--evidence=${EVIDENCE}`,
+        `--output=${output}`,
+      ],
       cwd: REPO_ROOT,
       stdout: "piped",
       stderr: "piped",

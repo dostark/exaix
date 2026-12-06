@@ -1,0 +1,5 @@
+{
+  "modes": [
+    { "mode": "ci-smoke" }
+  ]
+}

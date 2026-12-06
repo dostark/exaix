@@ -8,7 +8,7 @@
  * @related-files [exaix-dev-docs/evidence/go-port/cost_comparison.json, exaix-dev-docs/completed/phase-245-go-port-prerequisites.md]
  *
  * Usage:
- *   deno run -A scripts/go_port/d24_decision.ts [--output=<dir>]
+ *   deno run -A scripts/go_port/d24_decision.ts [--evidence=<dir>] [--output=<dir>]
  */
 
 import { dirname, fromFileUrl, join, resolve } from "@std/path";
@@ -134,14 +134,16 @@ export function decide(input: ID24Input): ID24Decision {
   };
 }
 
-async function readJson<T>(name: string): Promise<T> {
-  const value: T = JSON.parse(await Deno.readTextFile(join(EVIDENCE_DIR, name)));
+async function readJson<T>(dir: string, name: string): Promise<T> {
+  const value: T = JSON.parse(await Deno.readTextFile(join(dir, name)));
   return value;
 }
 
 async function main(args: readonly string[]): Promise<number> {
   const outputArg = args.find((arg) => arg.startsWith("--output="));
-  const output = outputArg === undefined ? EVIDENCE_DIR : resolve(outputArg.slice("--output=".length));
+  const evidenceArg = args.find((arg) => arg.startsWith("--evidence="));
+  const evidenceDir = evidenceArg === undefined ? EVIDENCE_DIR : resolve(evidenceArg.slice("--evidence=".length));
+  const output = outputArg === undefined ? evidenceDir : resolve(outputArg.slice("--output=".length));
   let record: IPrerequisitesFile;
   let cost: ICostFile;
   let manifest: { content_hash: string };
@@ -150,12 +152,12 @@ async function main(args: readonly string[]): Promise<number> {
   let benchmarks: IBenchmarkFile;
   try {
     [record, cost, manifest, snapshot, verdicts, benchmarks] = await Promise.all([
-      readJson<IPrerequisitesFile>("prerequisites.json"),
-      readJson<ICostFile>("cost_comparison.json"),
-      readJson<{ content_hash: string }>("snapshot_manifest.json"),
-      readJson<{ manifest_hash: string }>("snapshot_run.json"),
-      readJson<IVerdictFile>("scenario_verdicts.json"),
-      readJson<IBenchmarkFile>("benchmarks.json"),
+      readJson<IPrerequisitesFile>(evidenceDir, "prerequisites.json"),
+      readJson<ICostFile>(evidenceDir, "cost_comparison.json"),
+      readJson<{ content_hash: string }>(evidenceDir, "snapshot_manifest.json"),
+      readJson<{ manifest_hash: string }>(evidenceDir, "snapshot_run.json"),
+      readJson<IVerdictFile>(evidenceDir, "scenario_verdicts.json"),
+      readJson<IBenchmarkFile>(evidenceDir, "benchmarks.json"),
     ]);
   } catch (error) {
     console.error(`❌ evidence read failed: ${error instanceof Error ? error.message : String(error)}`);

@@ -116,6 +116,11 @@ export async function loadManifest(path = MANIFEST_PATH): Promise<ISnapshotManif
   return manifest;
 }
 
+/** Verifies the snapshot HEAD before any manifest or worktree read. */
+export async function verifySnapshotRevision(snapshot: string, revision: string): Promise<void> {
+  if (await gitOutput(snapshot, ["rev-parse", "HEAD"]) !== revision) throw new Error("snapshot HEAD differs");
+}
+
 export async function verifySnapshot(snapshot: string, manifest: ISnapshotManifest): Promise<string[]> {
   const errors: string[] = [];
   if (await gitOutput(snapshot, ["rev-parse", "HEAD"]) !== manifest.parent) errors.push("snapshot HEAD differs");

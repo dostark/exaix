@@ -11,7 +11,7 @@ import { z } from "zod";
 import { argValue } from "./cli_args.ts";
 import { CONFIG_STORE_CASES, type IConfigStoreCase } from "./config_store_cases.ts";
 import { readLiveConfigStore } from "./config_store_live.ts";
-import { loadManifest, verifySnapshot } from "./conformance/generate.ts";
+import { loadManifest, verifySnapshot, verifySnapshotRevision } from "./conformance/generate.ts";
 import type { ISnapshotManifest } from "./conformance/generate.ts";
 import { runPinnedAdapter } from "./core_l1_adapter.ts";
 import { sha256Hex } from "./snapshot_manifest.ts";
@@ -323,6 +323,7 @@ async function publish(staging: string, target: string): Promise<void> {
 export async function writeConfigStoreReference(snapshot: string, target: string): Promise<string> {
   const source = resolve(snapshot);
   const destination = resolve(target);
+  await verifySnapshotRevision(source, STORAGE_REFERENCE_REVISION);
   await verifyConfigStoreSnapshot(source, await loadManifest());
   await Deno.mkdir(dirname(destination), { recursive: true });
   const staging = await Deno.makeTempDir({ dir: dirname(destination), prefix: ".config-reference-" });
