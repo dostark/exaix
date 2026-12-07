@@ -27,12 +27,17 @@ export interface IRouteCase {
   readonly permission?: TPermission;
   readonly noKey?: boolean;
   readonly goReason?: TGoReason;
+  readonly goModel?: string;
   readonly divergence?: string;
 }
 
 export const COMPATIBLE_CHAT_FIXTURE = "compatible_chat.json";
 
 const LOCAL = "http://127.0.0.1:43210/v1/chat/completions";
+const DEEPSEEK = "https://api.deepseek.com";
+const DEEPSEEK_FLASH = "deepseek-flash";
+const DEEPSEEK_DIVERGENCE = "Go defaults the deepseek profile to deepseek-flash.";
+const DEEPSEEK_MODELS_DIVERGENCE = "Go accepts only deepseek-flash and deepseek-v4-pro on the deepseek profile.";
 const LOCAL_MODEL = "compat-fixture-v1";
 
 function local(id: string, changes: Partial<IRouteCase> = {}): IRouteCase {
@@ -40,10 +45,12 @@ function local(id: string, changes: Partial<IRouteCase> = {}): IRouteCase {
 }
 
 function remoteRoutes(profile: TRemoteProfile, host: string): IRouteCase[] {
+  const flash = profile === "deepseek" ? { goModel: DEEPSEEK_FLASH, divergence: DEEPSEEK_DIVERGENCE } : {};
   return ["", "/v1", "/v1/chat/completions"].map((path, index) => ({
     id: `${profile}-endpoint-${index}`,
     profile,
     endpoint: `https://${host}${path}`,
+    ...flash,
   }));
 }
 
@@ -94,7 +101,23 @@ export const ROUTE_CASES: readonly IRouteCase[] = [
   ...remoteRoutes("deepseek", "api.deepseek.com"),
   { id: "openai-wrong-host", profile: "openai", endpoint: "https://fixture.invalid" },
   { id: "deepseek-wrong-port", profile: "deepseek", endpoint: "https://api.deepseek.com:444" },
-  { id: "remote-credential-missing", profile: "deepseek", endpoint: "https://api.deepseek.com", noKey: true },
+  {
+    id: "remote-credential-missing",
+    profile: "deepseek",
+    endpoint: DEEPSEEK,
+    noKey: true,
+    goModel: DEEPSEEK_FLASH,
+    divergence: DEEPSEEK_DIVERGENCE,
+  },
+  { id: "deepseek-pro-model", profile: "deepseek", endpoint: DEEPSEEK, compatibleModel: "deepseek-v4-pro" },
+  {
+    id: "deepseek-legacy-flash",
+    profile: "deepseek",
+    endpoint: DEEPSEEK,
+    compatibleModel: "deepseek-v4-flash",
+    goReason: "profile_mismatch",
+    divergence: DEEPSEEK_MODELS_DIVERGENCE,
+  },
   {
     id: "self-hosted-out-of-scope",
     profile: "self-hosted",

@@ -44,6 +44,7 @@ interface IQualifiedRoute {
   readonly provider_id?: string;
   readonly endpoint?: string;
   readonly origin?: string;
+  readonly credentials?: readonly { readonly name: string }[];
 }
 
 interface IObservedRoute {
@@ -115,6 +116,16 @@ function tomlValues(values: Readonly<Record<string, string | boolean | number | 
 
 function goExpectation(entry: IRouteCase, qualified: IQualifiedRoute, responseLimit: number): object | undefined {
   if (entry.goReason) return { reason: entry.goReason };
+  if (entry.goModel && !qualified.reason) {
+    return {
+      endpoint: qualified.endpoint,
+      origin: qualified.origin,
+      model: entry.goModel,
+      provider_id: `openai-chat-${entry.goModel}`,
+      key_env: qualified.credentials?.[0]?.name,
+      max_response_bytes: entry.maxResponseBytes ?? responseLimit,
+    };
+  }
   if (entry.profile !== "local-test") return undefined;
   if (qualified.reason) return { reason: qualified.reason };
   return {

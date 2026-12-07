@@ -13,6 +13,7 @@ import {
   CONTRACT_CASES,
   COUNT_MODELS,
   HASH_PROMPTS,
+  type ISelectionCase,
   MOCK_PROVIDER_FIXTURES,
   PATTERN_PROMPTS,
   PRICING_ROUTES,
@@ -105,6 +106,12 @@ function provenance(body: Readonly<Record<string, TJsonValue>>): string {
   return pretty({ suite: SUITE, reference_parent: REFERENCE, lock_sha256: LOCK_SHA256, ...body });
 }
 
+function goSelection(entry: ISelectionCase): TJsonValue {
+  if (entry.goReason) return { reason: entry.goReason };
+  if (entry.goModel) return { model: entry.goModel, provider_id: `openai-chat-${entry.goModel}` };
+  return null;
+}
+
 function selectionFile(observed: TObservations): string {
   const references = observed.selection as readonly { id: string; reference: TJsonValue }[];
   const cases = SELECTION_CASES.map((entry, index) => {
@@ -115,7 +122,7 @@ function selectionFile(observed: TObservations): string {
       config: entry.config,
       env: entry.env,
       reference: reference.reference,
-      go: entry.goReason ? { reason: entry.goReason } : null,
+      go: goSelection(entry),
       divergence: entry.divergence ?? null,
     };
   });

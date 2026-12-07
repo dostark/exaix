@@ -18,6 +18,7 @@ export interface ISelectionCase {
   readonly config: string;
   readonly env: Readonly<Record<string, string>>;
   readonly goReason?: string;
+  readonly goModel?: string;
   readonly divergence?: string;
 }
 
@@ -64,6 +65,7 @@ function ai(lines: readonly string[]): string {
 const DEEPSEEK = ai(['provider = "openai-chat"', "[ai.compatible]", 'profile = "deepseek"']);
 const UNPORTED = ["anthropic", "openai", "google", "ollama", "openrouter", "claude-cli", "opencode-cli", "codex-cli"];
 const CAPTURE_DIVERGENCE = "Go refuses every capture request because capture is not ported.";
+const DEEPSEEK_FLASH = { goModel: "deepseek-flash", divergence: "Go defaults the deepseek profile to deepseek-flash." };
 
 export const SELECTION_CASES: readonly ISelectionCase[] = [
   { id: "no-ai-section", config: SYSTEM, env: {} },
@@ -87,12 +89,12 @@ export const SELECTION_CASES: readonly ISelectionCase[] = [
   { id: "env-strict-true-word", config: SYSTEM, env: { MOCK_STRICT: "true" } },
   { id: "env-mock-over-config", config: DEEPSEEK, env: { EXA_LLM_PROVIDER: "mock" } },
   { id: "env-mixed-case-padded", config: SYSTEM, env: { EXA_LLM_PROVIDER: "  MOCK " } },
-  { id: "env-empty-uses-config", config: DEEPSEEK, env: { EXA_LLM_PROVIDER: "" } },
+  { id: "env-empty-uses-config", config: DEEPSEEK, env: { EXA_LLM_PROVIDER: "" }, ...DEEPSEEK_FLASH },
   { id: "env-unknown-falls-back", config: DEEPSEEK, env: { EXA_LLM_PROVIDER: "nonesuch" } },
   { id: "env-unregistered-kept-type", config: SYSTEM, env: { EXA_LLM_PROVIDER: "vertex-ai" } },
   { id: "config-unregistered-kept-type", config: ai(['provider = "llamacpp"']), env: {} },
   { id: "env-model-overrides-mock", config: SYSTEM, env: { EXA_LLM_MODEL: "mock-env-model" } },
-  { id: "config-deepseek", config: DEEPSEEK, env: {} },
+  { id: "config-deepseek", config: DEEPSEEK, env: {}, ...DEEPSEEK_FLASH },
   {
     id: "config-openai-with-model",
     config: ai(['provider = "openai-chat"', 'model = "gpt-6-luna"', "[ai.compatible]", 'profile = "openai"']),
@@ -103,7 +105,14 @@ export const SELECTION_CASES: readonly ISelectionCase[] = [
     config: ai(['provider = "openai-chat"', "[ai.compatible]", 'profile = "deepseek"', 'model = "deepseek-v4-pro"']),
     env: {},
   },
-  { id: "env-model-overrides-deepseek", config: DEEPSEEK, env: { EXA_LLM_MODEL: "deepseek-v4-flash" } },
+  {
+    id: "env-model-overrides-deepseek",
+    config: DEEPSEEK,
+    env: { EXA_LLM_MODEL: "deepseek-v4-flash" },
+    goReason: "profile_mismatch",
+    divergence: "Go accepts only deepseek-flash and deepseek-v4-pro on the deepseek profile.",
+  },
+  { id: "env-model-selects-deepseek-pro", config: DEEPSEEK, env: { EXA_LLM_MODEL: "deepseek-v4-pro" } },
   { id: "env-openai-chat-without-profile", config: SYSTEM, env: { EXA_LLM_PROVIDER: "openai-chat" } },
   ...UNPORTED.map((name) => ({
     id: `env-unported-${name}`,
