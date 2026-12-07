@@ -22,7 +22,7 @@ import { COMPATIBLE_CHAT_ORACLE } from "./compatible_chat_oracle.ts";
 import { verifySnapshotRevision } from "./conformance/generate.ts";
 import { withPinnedAdapterCommand } from "./core_l1_adapter.ts";
 import { cloneSnapshot, gitOutput } from "./preserve_snapshot.ts";
-import { sha256Hex, type TJsonValue } from "./snapshot_manifest.ts";
+import { sha256Hex, sortedDigests, type TJsonValue } from "./snapshot_manifest.ts";
 
 const ROOT = fromFileUrl(new URL("../../", import.meta.url));
 const TARGET = join(ROOT, "exaix-go", "internal", "core", "l0", "testdata", "reference");
@@ -71,7 +71,8 @@ export async function prepareCompatibleChatSnapshot(snapshot: string): Promise<v
   await cloneSnapshot({ parent: REFERENCE, submodules: SUBMODULES }, snapshot, ROOT);
 }
 
-async function verifyCompatibleChatSnapshot(snapshot: string): Promise<void> {
+/** Checks the pinned revisions, the lockfile digest and a clean tree. */
+export async function verifyCompatibleChatSnapshot(snapshot: string): Promise<void> {
   await verifySnapshotRevision(snapshot, REFERENCE);
   const lock = await Deno.readFile(join(snapshot, "deno.lock"));
   if (await sha256Hex(lock) !== LOCK_SHA256) throw new Error("snapshot lockfile differs");
@@ -225,7 +226,10 @@ async function publish(target: string, fixture: string, manifest: IManifest): Pr
   const nextFixture = join(scratch, FILENAME);
   const path = join(target, FILENAME);
   try {
-    await Deno.writeTextFile(nextManifest, pretty({ ...manifest, files: { ...manifest.files, [FILENAME]: digest } }));
+    await Deno.writeTextFile(
+      nextManifest,
+      pretty({ ...manifest, files: sortedDigests({ ...manifest.files, [FILENAME]: digest }) }),
+    );
     await Deno.writeTextFile(nextFixture, fixture);
     await Deno.link(nextFixture, path);
     try {

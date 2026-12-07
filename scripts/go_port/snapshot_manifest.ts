@@ -46,6 +46,11 @@ export function stable(value: TJsonValue): string {
   return `{${entries.map(([key, child]) => `${JSON.stringify(key)}:${stable(child)}`).join(",")}}`;
 }
 
+/** Returns the digest map with names in byte order. Every recorder then writes the same manifest. */
+export function sortedDigests(files: Readonly<Record<string, string>>): Record<string, string> {
+  return Object.fromEntries(Object.entries(files).sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0));
+}
+
 export async function sha256Hex(value: string | Uint8Array): Promise<string> {
   const bytes = isString(value) ? new TextEncoder().encode(value) : value;
   const digest = await crypto.subtle.digest("SHA-256", new Uint8Array(bytes));

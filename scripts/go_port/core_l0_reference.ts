@@ -9,6 +9,8 @@ import { join, resolve } from "@std/path";
 import { argValue } from "./cli_args.ts";
 import { COMPATIBLE_CHAT_FIXTURE } from "./compatible_chat_cases.ts";
 import { publishedCompatibleChatDigest } from "./compatible_chat_reference.ts";
+import { publishedMockProviderDigests } from "./mock_provider_reference.ts";
+import { sortedDigests } from "./snapshot_manifest.ts";
 import {
   buildErrorKindCases,
   buildFrontmatterCases,
@@ -305,6 +307,7 @@ function buildCapabilitiesFixture(): object {
 export async function writeCoreL0Reference(root: string, targetDir: string): Promise<void> {
   await Deno.mkdir(targetDir, { recursive: true });
   const compatibleChat = await publishedCompatibleChatDigest(targetDir);
+  const mockProvider = await publishedMockProviderDigests(targetDir);
   const generators: Record<string, () => object | Promise<object>> = {
     vocabulary: () => buildVocabularyFixture(root),
     data_types: buildDataTypesFixture,
@@ -326,10 +329,11 @@ export async function writeCoreL0Reference(root: string, targetDir: string): Pro
     files[filename] = await sha256Hex(body);
   }
   if (compatibleChat !== undefined) files[COMPATIBLE_CHAT_FIXTURE] = compatibleChat;
+  Object.assign(files, mockProvider);
   const manifest = {
     schema_version: 1,
     reference_parent: REFERENCE_PARENT,
-    files,
+    files: sortedDigests(files),
   };
   await Deno.writeTextFile(join(targetDir, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
 }
