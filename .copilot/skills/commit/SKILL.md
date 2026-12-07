@@ -129,7 +129,9 @@ Optional fields: conversation_id, links, prompt, tool_audit, model.
   beginning with a KNOWN_COMMIT_FIELDS name, so the field runs to end-of-message. A
   blank-line-separated trailing paragraph (e.g. a `CI gates: ...` block) is still parsed
   as impact content and its `;` splits become spurious components. Put CI/test status in
-  `tests:`; keep any trailing block colon-free.
+  `tests:`; keep any trailing block colon-free. A required `Co-Authored-By:` trailer also
+  appends to the last field, and after `plan:` it breaks the `plan:` shape. End the fields
+  with `model:`, then put the blank line and the trailer.
 - **Arrow paths**: `extractArrowPaths()` treats every backtick token AFTER the first `→`
   on a `- ✅ …`/`- ⚠️ deferred …` line as a required staged file — exactly ONE backtick-wrapped path after the arrow
   counts (nothing else). Put any incidental backtick-wrapped code/type mentions in the sentence BEFORE the arrow;
