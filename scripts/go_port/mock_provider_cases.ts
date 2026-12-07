@@ -22,6 +22,17 @@ export interface ISelectionCase {
   readonly divergence?: string;
 }
 
+/** A mock built with explicit options, and the calls made to it. */
+export interface IConstructedCase {
+  readonly id: string;
+  readonly strategy: string;
+  readonly responses?: readonly string[];
+  readonly errorMessage?: string;
+  readonly calls: number;
+  readonly goReason?: string;
+  readonly divergence?: string;
+}
+
 /** A recorded fixture before its hash is filled in by the oracle. */
 export interface IAuthoredFixture {
   readonly name: string;
@@ -168,6 +179,20 @@ export const PATTERN_PROMPTS: readonly string[] = [
   "There is an issue with the build.",
   "Hello there.",
   "",
+  "SIMULATE_DRIFT_TRIGGER only.",
+  "Please Verify The Fix.",
+  "Performing step 3: write the file.",
+  "Performing step 3: review the module.",
+  "AGENT ROLE: coder, AVAILABLE TOOLS: none. Performing step 1.",
+  "notes\rAVAILABLE TOOLS: read_file",
+  "notes\u2028AVAILABLE TOOLS: read_file",
+  "##\u00a0Step 2\nwork",
+  "intro\u2029## Step 3\nwork",
+  "Current Step: 1\n## Step 1\nwork",
+  "PLEASE FIX THE BUG.",
+  "\u017ftep 1 now",
+  "\u212aeep the IMPLEMENTATION",
+  "STEP 12 next",
 ];
 
 const RECORDED_AT = "2026-12-01T00:00:00.000Z";
@@ -332,6 +357,32 @@ export const REPLAY_SCENARIOS: readonly IReplayScenario[] = [
     ],
     calls: [],
   },
+];
+
+const EMPTY_LIST_DIVERGENCE = "Go refuses an empty reply list instead of returning no content.";
+
+export const CONSTRUCTED_CASES: readonly IConstructedCase[] = [
+  { id: "scripted-rotation", strategy: "scripted", responses: ["first", "second", "third"], calls: 4 },
+  { id: "scripted-default", strategy: "scripted", calls: 2 },
+  {
+    id: "scripted-empty",
+    strategy: "scripted",
+    responses: [],
+    calls: 2,
+    goReason: "mock_scripted_empty",
+    divergence: EMPTY_LIST_DIVERGENCE,
+  },
+  { id: "slow-rotation", strategy: "slow", responses: ["first", "second"], calls: 3 },
+  {
+    id: "slow-empty",
+    strategy: "slow",
+    responses: [],
+    calls: 1,
+    goReason: "mock_scripted_empty",
+    divergence: EMPTY_LIST_DIVERGENCE,
+  },
+  { id: "failing-message", strategy: "failing", errorMessage: "custom failure", calls: 2 },
+  { id: "failing-default", strategy: "failing", calls: 1 },
 ];
 
 /** Raw fixture files for the contract validator, as JSON text. */

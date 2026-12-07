@@ -10,6 +10,7 @@ import { parse } from "@std/toml";
 import { fromFileUrl, join, resolve, toFileUrl } from "@std/path";
 import { argValue } from "./cli_args.ts";
 import {
+  CONSTRUCTED_CASES,
   CONTRACT_CASES,
   COUNT_MODELS,
   HASH_PROMPTS,
@@ -71,6 +72,7 @@ async function observe(snapshot: string): Promise<TObservations> {
     strategy_prompts: STRATEGY_PROMPTS,
     replay_scenarios: REPLAY_SCENARIOS,
     contract_cases: CONTRACT_CASES,
+    constructed_cases: CONSTRUCTED_CASES,
     token_models: TOKEN_MODELS,
     token_texts: TOKEN_TEXTS,
     count_models: COUNT_MODELS,
@@ -129,11 +131,30 @@ function selectionFile(observed: TObservations): string {
   return provenance({ registered_providers: observed.registered_providers, ported_providers: PORTED_PROVIDERS, cases });
 }
 
+function mockFile(observed: TObservations): string {
+  const mock = observed.mock as Readonly<Record<string, TJsonValue>>;
+  const references = mock.constructed as readonly { id: string; calls: TJsonValue }[];
+  const constructed = CONSTRUCTED_CASES.map((entry, index) => {
+    const reference = references[index];
+    if (reference?.id !== entry.id) throw new Error(`missing constructed observation: ${entry.id}`);
+    return {
+      id: entry.id,
+      strategy: entry.strategy,
+      responses: entry.responses ?? null,
+      error_message: entry.errorMessage ?? null,
+      calls: reference.calls,
+      go: entry.goReason ? { reason: entry.goReason } : null,
+      divergence: entry.divergence ?? null,
+    };
+  });
+  return provenance({ ...mock, constructed });
+}
+
 /** Serializes every observed area into its own fixture file. */
 function serialize(observed: TObservations): Record<string, string> {
   return {
     [MOCK_PROVIDER_FIXTURES.selection]: selectionFile(observed),
-    [MOCK_PROVIDER_FIXTURES.mock]: provenance(observed.mock as Record<string, TJsonValue>),
+    [MOCK_PROVIDER_FIXTURES.mock]: mockFile(observed),
     [MOCK_PROVIDER_FIXTURES.tokens]: provenance(observed.tokens as Record<string, TJsonValue>),
     [MOCK_PROVIDER_FIXTURES.pricing]: provenance(observed.pricing as Record<string, TJsonValue>),
     [MOCK_PROVIDER_FIXTURES.rate]: provenance(observed.rate as Record<string, TJsonValue>),

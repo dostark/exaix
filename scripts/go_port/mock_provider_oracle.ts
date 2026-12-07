@@ -101,6 +101,20 @@ async function observeStrategies() {
   return observed;
 }
 
+async function observeConstructed() {
+  const observed = [];
+  for (const entry of fixture.constructed_cases) {
+    const options = { delayMs: 0 };
+    if (entry.responses !== undefined) options.responses = [...entry.responses];
+    if (entry.errorMessage !== undefined) options.errorMessage = entry.errorMessage;
+    const provider = new MockLLMProvider(entry.strategy, options);
+    const calls = [];
+    for (let call = 0; call < entry.calls; call++) calls.push(await generateOrFail(provider, "Hello there.", { traceId: "t" }));
+    observed.push({ id: entry.id, calls });
+  }
+  return observed;
+}
+
 function recordingsOf(scenario) {
   return [...scenario.fixtures].sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0).map((entry) => {
     const record = { ...entry.record };
@@ -183,6 +197,7 @@ async function observeMock() {
     hashes,
     patterns,
     strategies: await observeStrategies(),
+    constructed: await observeConstructed(),
     replays,
     contract: fixture.contract_cases.map(observeContract),
     traced: {
