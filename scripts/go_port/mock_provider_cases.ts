@@ -227,6 +227,9 @@ export const PATTERN_PROMPTS: readonly string[] = [
 
 const RECORDED_AT = "2026-12-01T00:00:00.000Z";
 const SITE = { scenarioId: "smoke", stepId: "plan", callIndex: 0 };
+/** The strict preview keeps 120 UTF-16 units. An emoji at unit 119 has its pair split by the cut. */
+const PREVIEW_UNITS_BEFORE_SPLIT = 119;
+const SPLIT_PREVIEW_PROMPT = "a".repeat(PREVIEW_UNITS_BEFORE_SPLIT) + "\u{1F600} tail";
 const FLOW_SITE = { scenarioId: "smoke", stepId: "plan", flowStepId: "draft", callIndex: 0 };
 const JUDGE_OK = JSON.stringify({ criteriaScores: { accuracy: { score: 0.9 } }, feedback: "ok", suggestions: [] });
 
@@ -270,7 +273,12 @@ export const REPLAY_SCENARIOS: readonly IReplayScenario[] = [
     strict: true,
     patterns: true,
     fixtures: [fixture("one.json", { response: "only" }, "Known prompt")],
-    calls: [{ prompt: "Known prompt" }, { prompt: "Unknown prompt" }, { prompt: "Unknown", callSite: SITE }],
+    calls: [
+      { prompt: "Known prompt" },
+      { prompt: "Unknown prompt" },
+      { prompt: "Unknown", callSite: SITE },
+      { prompt: SPLIT_PREVIEW_PROMPT },
+    ],
   },
   {
     id: "no-patterns-miss",

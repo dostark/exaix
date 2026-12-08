@@ -136,7 +136,7 @@ async function observeReplay(scenario) {
       ...(scenario.patterns ? {} : { patterns: [] }),
     });
   } catch (error) {
-    return { id: scenario.id, fixtures: recordings, construct: failure(error) };
+    return { id: scenario.id, strict: scenario.strict, patterns: scenario.patterns, fixtures: recordings, construct: failure(error) };
   }
   const calls = [];
   for (const call of scenario.calls) {
@@ -148,7 +148,15 @@ async function observeReplay(scenario) {
     const outcome = await generateOrFail(provider, call.prompt, options);
     calls.push({ ...call, ...outcome });
   }
-  return { id: scenario.id, fixtures: recordings, calls, drift: provider.driftReports, summary: provider.reportDrift() };
+  return {
+    id: scenario.id,
+    strict: scenario.strict,
+    patterns: scenario.patterns,
+    fixtures: recordings,
+    calls,
+    drift: provider.driftReports,
+    summary: provider.reportDrift(),
+  };
 }
 
 // Parses like the kept fixture loader, which wraps a parse failure in the same message.
