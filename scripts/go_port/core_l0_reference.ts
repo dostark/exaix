@@ -304,6 +304,17 @@ function buildCapabilitiesFixture(): object {
   };
 }
 
+async function readManifestDigests(targetDir: string): Promise<Record<string, string>> {
+  try {
+    const parsed: { files?: Record<string, string> } = JSON.parse(
+      await Deno.readTextFile(join(targetDir, "manifest.json")),
+    );
+    return parsed.files ?? {};
+  } catch {
+    return {};
+  }
+}
+
 export async function writeCoreL0Reference(root: string, targetDir: string): Promise<void> {
   await Deno.mkdir(targetDir, { recursive: true });
   const compatibleChat = await publishedCompatibleChatDigest(targetDir);
@@ -330,6 +341,15 @@ export async function writeCoreL0Reference(root: string, targetDir: string): Pro
   }
   if (compatibleChat !== undefined) files[COMPATIBLE_CHAT_FIXTURE] = compatibleChat;
   Object.assign(files, mockProvider);
+  const existing = await readManifestDigests(targetDir);
+  for (const [name, digest] of Object.entries(existing)) {
+    if (files[name] !== undefined) continue;
+    try {
+      if ((await Deno.lstat(join(targetDir, name))).isFile) files[name] = digest;
+    } catch {
+      // An absent file drops its stale entry.
+    }
+  }
   const manifest = {
     schema_version: 1,
     reference_parent: REFERENCE_PARENT,
