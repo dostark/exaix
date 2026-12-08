@@ -10,11 +10,14 @@ import { parse } from "@std/toml";
 import { fromFileUrl, join, resolve, toFileUrl } from "@std/path";
 import { argValue } from "./cli_args.ts";
 import {
+  CALL_SITE_CASES,
   CONSTRUCTED_CASES,
   CONTRACT_CASES,
   COUNT_MODELS,
+  EXPECTATION_CASES,
   HASH_PROMPTS,
   type ISelectionCase,
+  JUDGE_CASES,
   MOCK_PROVIDER_FIXTURES,
   PATTERN_PROMPTS,
   PRICING_ROUTES,
@@ -25,6 +28,7 @@ import {
   SELECTION_CASES,
   TOKEN_MODELS,
   TOKEN_TEXTS,
+  UNIQUE_CASES,
 } from "./mock_provider_cases.ts";
 import { MOCK_PROVIDER_ORACLE } from "./mock_provider_oracle.ts";
 import { prepareCompatibleChatSnapshot, verifyCompatibleChatSnapshot } from "./compatible_chat_reference.ts";
@@ -72,6 +76,10 @@ async function observe(snapshot: string): Promise<TObservations> {
     strategy_prompts: STRATEGY_PROMPTS,
     replay_scenarios: REPLAY_SCENARIOS,
     contract_cases: CONTRACT_CASES,
+    call_site_cases: CALL_SITE_CASES,
+    unique_cases: UNIQUE_CASES,
+    expectation_cases: EXPECTATION_CASES,
+    judge_cases: JUDGE_CASES,
     constructed_cases: CONSTRUCTED_CASES,
     token_models: TOKEN_MODELS,
     token_texts: TOKEN_TEXTS,

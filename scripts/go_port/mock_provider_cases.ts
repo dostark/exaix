@@ -22,6 +22,33 @@ export interface ISelectionCase {
   readonly divergence?: string;
 }
 
+/** One raw fixture file. A divergence names a recorded difference that Go keeps on purpose. */
+export interface IContractCase {
+  readonly id: string;
+  readonly raw: string;
+  readonly divergence?: string;
+}
+
+/** A recording set for the unique call site check. An undefined entry has no call site. */
+export interface IUniqueCase {
+  readonly id: string;
+  readonly sites: readonly Opt<TJsonObject, Reason.OptionalInput>[];
+}
+
+/** An input expectation checked against a prompt with no prior turn, round or tool choice. */
+export interface IExpectationCase {
+  readonly id: string;
+  readonly expectedInput: TJsonObject;
+  readonly prompt: string;
+}
+
+/** A raw judge response and the criteria that the caller requests. */
+export interface IJudgeCase {
+  readonly id: string;
+  readonly response: string;
+  readonly criteria: readonly string[];
+}
+
 /** A mock built with explicit options, and the calls made to it. */
 export interface IConstructedCase {
   readonly id: string;
@@ -160,6 +187,9 @@ export const HASH_PROMPTS: readonly string[] = [
   "Implement the login page with tests.",
   "Привет, мир 👋",
   "x".repeat(4096),
+  "\u0000",
+  "\uffff\r\n",
+  "é".repeat(997),
 ];
 
 export const PATTERN_PROMPTS: readonly string[] = [
@@ -401,7 +431,10 @@ function variant(changes: TJsonObject, drop: readonly string[] = []): string {
   return JSON.stringify(value);
 }
 
-export const CONTRACT_CASES: readonly { readonly id: string; readonly raw: string }[] = [
+const INVALID_JSON_DIVERGENCE = "Go names its own parser detail inside the parentheses of the invalid JSON message.";
+const VALID_TEXT = variant({}).slice(0, -1);
+
+export const CONTRACT_CASES: readonly IContractCase[] = [
   { id: "valid", raw: variant({}) },
   {
     id: "valid-full",
@@ -453,6 +486,201 @@ export const CONTRACT_CASES: readonly { readonly id: string; readonly raw: strin
     }),
   },
   { id: "extra-field", raw: variant({ note: "kept" }) },
+  { id: "invalid-json", raw: "{", divergence: INVALID_JSON_DIVERGENCE },
+  { id: "trailing-text", raw: variant({}) + " x", divergence: INVALID_JSON_DIVERGENCE },
+  { id: "number", raw: "5" },
+  { id: "boolean", raw: "true" },
+  { id: "tokens-array", raw: variant({ tokens: [1, 2] }) },
+  { id: "tokens-overflow", raw: VALID_TEXT + ',"tokens":{"input":1e400,"output":-2.5}}' },
+  { id: "cost-overflow", raw: VALID_TEXT + ',"cost_usd":1e400}' },
+  { id: "cost-zero", raw: variant({ cost_usd: 0 }) },
+  { id: "cost-null", raw: variant({ cost_usd: null }) },
+  { id: "error-null", raw: variant({ error: null }) },
+  { id: "duplicate-key-last-wins", raw: VALID_TEXT + ',"error":1,"error":"later"}' },
+  { id: "call-site-flow-null", raw: variant({ callSite: { ...SITE, flowStepId: null } }) },
+  { id: "call-site-array", raw: variant({ callSite: [] }) },
+  { id: "call-site-fraction", raw: variant({ callSite: { ...SITE, callIndex: 0.5 } }) },
+  {
+    id: "call-site-index-overflow",
+    raw: VALID_TEXT + ',"callSite":{"scenarioId":"s","stepId":"t","callIndex":1e400}}',
+  },
+  { id: "tool-calls-null", raw: variant({ toolCalls: null }) },
+  { id: "tool-calls-array-input", raw: variant({ toolCalls: [{ id: "c", name: "n", input: [] }] }) },
+  { id: "tool-calls-null-input", raw: variant({ toolCalls: [{ id: "c", name: "n", input: null }] }) },
+  { id: "tool-calls-second-bad", raw: variant({ toolCalls: [{ id: "c", name: "n", input: {} }, 3] }) },
+  { id: "capture-any", raw: variant({ capture: 5 }) },
+  { id: "expected-input-null", raw: variant({ expectedInput: null }) },
+  { id: "expected-input-empty", raw: variant({ expectedInput: {} }) },
+  {
+    id: "expected-input-index-key-first",
+    raw: VALID_TEXT + ',"expectedInput":{"promptIncludes":[1],"7":true,"2":true}}',
+  },
+  {
+    id: "expected-input-duplicate-key",
+    raw: VALID_TEXT + ',"expectedInput":{"promptIncludes":[1],"other":1,"promptIncludes":["a"]}}',
+  },
+  { id: "expected-input-proto-key", raw: VALID_TEXT + ',"expectedInput":{"__proto__":[]}}' },
+  {
+    id: "round-calls-integral-float",
+    raw: VALID_TEXT + ',"expectedInput":{"priorRoundCalls":[' +
+      '{"toolUseId":"t","index":1.0,"toolName":"n","input":{},"resultIncludes":""}]}}',
+  },
+  {
+    id: "round-calls-fraction",
+    raw: variant({
+      expectedInput: {
+        priorRoundCalls: [{ toolUseId: "t", index: 1.5, toolName: "n", input: {}, resultIncludes: "" }],
+      },
+    }),
+  },
+  {
+    id: "round-calls-array-input",
+    raw: variant({
+      expectedInput: { priorRoundCalls: [{ toolUseId: "t", index: 0, toolName: "n", input: [], resultIncludes: "" }] },
+    }),
+  },
+  {
+    id: "round-calls-second-bad",
+    raw: variant({
+      expectedInput: {
+        priorRoundCalls: [
+          { toolUseId: "t", index: 0, toolName: "n", input: {}, resultIncludes: "" },
+          { toolUseId: "t" },
+        ],
+      },
+    }),
+  },
+  { id: "artifact-ids-not-strings", raw: variant({ expectedInput: { priorRoundArtifactIds: ["a", 1] } }) },
+];
+
+/** Call sites for the key and the description. Raw JSON keeps the number forms. */
+export const CALL_SITE_CASES: readonly string[] = [
+  JSON.stringify(SITE),
+  JSON.stringify(FLOW_SITE),
+  '{"scenarioId":"smoke","stepId":"plan","flowStepId":"","callIndex":3}',
+  '{"scenarioId":"a::b","stepId":"","callIndex":-0}',
+  '{"scenarioId":"s","stepId":"t","callIndex":0.5}',
+  '{"scenarioId":"s","stepId":"t","callIndex":1e21}',
+  '{"scenarioId":"s","stepId":"t","callIndex":-1e-7}',
+  '{"scenarioId":"s","stepId":"t","callIndex":123456789012345680000}',
+  '{"scenarioId":"s","stepId":"t","callIndex":1e400}',
+];
+
+/** Recording sets for the unique call site check. A null entry is a recording without a call site. */
+export const UNIQUE_CASES: readonly IUniqueCase[] = [
+  { id: "distinct", sites: [SITE, { ...SITE, callIndex: 1 }, FLOW_SITE, undefined, undefined] },
+  { id: "duplicate", sites: [SITE, undefined, { ...SITE }] },
+  { id: "duplicate-flow", sites: [FLOW_SITE, SITE, { ...FLOW_SITE }] },
+  { id: "empty-flow-equals-absent", sites: [SITE, { ...SITE, flowStepId: "" }] },
+  { id: "first-duplicate-wins", sites: [SITE, FLOW_SITE, FLOW_SITE, SITE] },
+];
+
+/** Input expectations checked against a prompt with no prior turn, round or tool choice. */
+export const EXPECTATION_CASES: readonly IExpectationCase[] = [
+  { id: "none", expectedInput: {}, prompt: "anything" },
+  { id: "includes", expectedInput: { promptIncludes: ["login", "page"] }, prompt: "Build the login page" },
+  { id: "includes-missing", expectedInput: { promptIncludes: ["login", "signup"] }, prompt: "Build the login page" },
+  { id: "includes-empty-needle", expectedInput: { promptIncludes: [""] }, prompt: "" },
+  { id: "excludes", expectedInput: { promptExcludes: ["password"] }, prompt: "Build the login page" },
+  { id: "excludes-present", expectedInput: { promptExcludes: ["x", "pass"] }, prompt: "password" },
+  { id: "include-before-exclude", expectedInput: { promptIncludes: ["q"], promptExcludes: ["p"] }, prompt: "p" },
+  { id: "unicode", expectedInput: { promptIncludes: ["мир 👋"] }, prompt: "Привет, мир 👋" },
+  { id: "quote-in-needle", expectedInput: { promptIncludes: ['say "hi"'] }, prompt: "hello" },
+  { id: "prior-includes", expectedInput: { priorTurnResultIncludes: ["done"] }, prompt: "p" },
+  { id: "prior-includes-empty", expectedInput: { priorTurnResultIncludes: [] }, prompt: "p" },
+  { id: "prior-excludes-only", expectedInput: { priorTurnResultExcludes: ["x"] }, prompt: "p" },
+  { id: "round-calls-empty", expectedInput: { priorRoundCalls: [] }, prompt: "p" },
+  { id: "artifact-ids-empty", expectedInput: { priorRoundArtifactIds: [] }, prompt: "p" },
+  { id: "parallel-required", expectedInput: { expectedParallelDisabled: true }, prompt: "p" },
+  { id: "parallel-forbidden", expectedInput: { expectedParallelDisabled: false }, prompt: "p" },
+  {
+    id: "prompt-before-prior",
+    expectedInput: { promptIncludes: ["zzz"], priorTurnResultIncludes: ["done"] },
+    prompt: "p",
+  },
+  {
+    id: "prior-before-round",
+    expectedInput: { priorTurnResultIncludes: ["done"], priorRoundCalls: [] },
+    prompt: "p",
+  },
+  {
+    id: "round-before-artifact",
+    expectedInput: { priorRoundArtifactIds: [], priorRoundCalls: [], expectedParallelDisabled: true },
+    prompt: "p",
+  },
+  {
+    id: "artifact-before-parallel",
+    expectedInput: { priorRoundArtifactIds: ["t"], expectedParallelDisabled: true },
+    prompt: "p",
+  },
+];
+
+/** Judge responses and requested criteria for the response contract. */
+export const JUDGE_CASES: readonly IJudgeCase[] = [
+  { id: "ok", response: JUDGE_OK, criteria: ["accuracy"] },
+  { id: "ok-no-criteria", response: JUDGE_OK, criteria: [] },
+  { id: "missing-criterion", response: JUDGE_OK, criteria: ["accuracy", "style"] },
+  { id: "inherited-names", response: JUDGE_OK, criteria: ["toString", "__proto__", "constructor", "hasOwnProperty"] },
+  { id: "not-json", response: "<content>not json</content>", criteria: ["accuracy"] },
+  { id: "empty", response: "", criteria: [] },
+  { id: "padded", response: " \n" + JUDGE_OK + "\t", criteria: ["accuracy"] },
+  { id: "array", response: "[]", criteria: [] },
+  { id: "null", response: "null", criteria: [] },
+  {
+    id: "extra-fields",
+    response: '{"criteriaScores":{"a":{"score":1,"why":"x"}},"feedback":"","suggestions":["s"],"x":1}',
+    criteria: ["a"],
+  },
+  {
+    id: "score-high",
+    response: '{"criteriaScores":{"a":{"score":1.5}},"feedback":"","suggestions":[]}',
+    criteria: ["a"],
+  },
+  {
+    id: "score-negative-zero",
+    response: '{"criteriaScores":{"a":{"score":-0}},"feedback":"","suggestions":[]}',
+    criteria: ["a"],
+  },
+  {
+    id: "score-string",
+    response: '{"criteriaScores":{"a":{"score":"0.5"}},"feedback":"","suggestions":[]}',
+    criteria: ["a"],
+  },
+  {
+    id: "score-overflow",
+    response: '{"criteriaScores":{"a":{"score":1e400}},"feedback":"","suggestions":[]}',
+    criteria: ["a"],
+  },
+  { id: "score-missing", response: '{"criteriaScores":{"a":{}},"feedback":"","suggestions":[]}', criteria: ["a"] },
+  { id: "scores-array", response: '{"criteriaScores":[],"feedback":"","suggestions":[]}', criteria: [] },
+  { id: "feedback-missing", response: '{"criteriaScores":{},"suggestions":[]}', criteria: [] },
+  { id: "suggestions-number", response: '{"criteriaScores":{},"feedback":"","suggestions":[1]}', criteria: [] },
+  {
+    id: "duplicate-key",
+    response: '{"criteriaScores":{"a":{"score":2},"a":{"score":0.1}},"feedback":"","suggestions":[]}',
+    criteria: ["a"],
+  },
+  {
+    id: "proto-key",
+    response: '{"criteriaScores":{"__proto__":{"score":0.5}},"feedback":"","suggestions":[]}',
+    criteria: ["b"],
+  },
+  {
+    id: "proto-key-score",
+    response: '{"criteriaScores":{"__proto__":{"score":0.5,"extra":1}},"feedback":"","suggestions":[]}',
+    criteria: ["score"],
+  },
+  {
+    id: "proto-key-inherited",
+    response: '{"criteriaScores":{"__proto__":{"score":0.5}},"feedback":"","suggestions":[]}',
+    criteria: ["toString", "__proto__"],
+  },
+  {
+    id: "proto-key-extra",
+    response: '{"criteriaScores":{"__proto__":{"score":0.5,"extra":1}},"feedback":"","suggestions":[]}',
+    criteria: ["extra"],
+  },
+  { id: "trailing-text", response: JUDGE_OK + " x", criteria: [] },
 ];
 
 /** Model ids for the encoding rule and texts for the count. */

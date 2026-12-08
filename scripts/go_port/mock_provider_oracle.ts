@@ -29,7 +29,10 @@ const { ConfigSchema } = await load("packages/schemas/src/config.ts");
 const { ProviderFactory, ensureProviderRegistryInitialized, ProviderRegistry } = await load("packages/ai/src/provider_factory.ts")
   .then(async (factory) => ({ ...factory, ...(await load("packages/ai/src/provider_registry.ts")) }));
 const { MockLLMProvider, hashPrompt } = await load("packages/ai/src/providers/mock_llm_provider.ts");
-const { validateRecordedResponse } = await load("packages/ai/src/providers/mock_llm_fixture_contract.ts");
+const {
+  validateRecordedResponse, callSiteKey, describeCallSite, assertUniqueCallSites, assertExpectedInput,
+  assertResponseContract,
+} = await load("packages/ai/src/providers/mock_llm_fixture_contract.ts");
 const { MockProviderFactory } = await load("packages/ai/src/factories/mock_factory.ts");
 const { TracedProvider } = await load("packages/ai/src/traced_provider.ts");
 const { RateLimitedProvider } = await load("packages/ai/src/rate_limited_provider.ts");
@@ -148,13 +151,67 @@ async function observeReplay(scenario) {
   return { id: scenario.id, fixtures: recordings, calls, drift: provider.driftReports, summary: provider.reportDrift() };
 }
 
+// Parses like the kept fixture loader, which wraps a parse failure in the same message.
 function observeContract(entry) {
+  const path = "fixtures/" + entry.id + ".json";
   try {
-    validateRecordedResponse(JSON.parse(entry.raw), "fixtures/" + entry.id + ".json");
+    let parsed;
+    try {
+      parsed = JSON.parse(entry.raw);
+    } catch (parseError) {
+      return { ...entry, valid: false, error: \`Corrupt fixture file "\${path}": invalid JSON (\${parseError.message}).\`, json_error: true };
+    }
+    validateRecordedResponse(parsed, path);
     return { ...entry, valid: true };
   } catch (error) {
     return { ...entry, valid: false, error: error.message };
   }
+}
+
+const ASSERTION_RECORDING = {
+  promptHash: "0011223344556677", promptPreview: "p", response: "r", model: "m", tokens: { input: 1, output: 2 },
+  recordedAt: "2026-12-01T00:00:00.000Z",
+};
+const EXPECTATION_WHERE = "call site smoke/expect#0";
+const JUDGE_SITE = { scenarioId: "smoke", stepId: "judge", callIndex: 0 };
+
+function thrown(run) {
+  try {
+    run();
+    return null;
+  } catch (error) {
+    return { error_name: error.name, error: error.message };
+  }
+}
+
+function observeAssertions() {
+  return {
+    where: EXPECTATION_WHERE,
+    judge_site: JUDGE_SITE,
+    call_sites: fixture.call_site_cases.map((raw) => {
+      const site = JSON.parse(raw);
+      return { raw, key: callSiteKey(site), description: describeCallSite(site) };
+    }),
+    unique: fixture.unique_cases.map((entry) => ({
+      id: entry.id,
+      sites: entry.sites.map((site) => site ?? null),
+      outcome: thrown(() => assertUniqueCallSites(entry.sites.map((site) =>
+        site ? { ...ASSERTION_RECORDING, callSite: site } : { ...ASSERTION_RECORDING }
+      ))),
+    })),
+    expectations: fixture.expectation_cases.map((entry) => ({
+      ...entry,
+      outcome: thrown(() => assertExpectedInput(
+        { ...ASSERTION_RECORDING, expectedInput: entry.expectedInput }, entry.prompt, undefined, EXPECTATION_WHERE,
+      )),
+    })),
+    judge: fixture.judge_cases.map((entry) => ({
+      ...entry,
+      outcome: thrown(() => assertResponseContract(
+        { ...ASSERTION_RECORDING, response: entry.response }, { kind: "judge-json", criteria: entry.criteria }, JUDGE_SITE,
+      )),
+    })),
+  };
 }
 
 async function traced(inner, prompt) {
@@ -200,6 +257,7 @@ async function observeMock() {
     constructed: await observeConstructed(),
     replays,
     contract: fixture.contract_cases.map(observeContract),
+    assertions: observeAssertions(),
     traced: {
       pattern: await traced(patternProvider, "Implement the login page with tests."),
       recorded_cost: await traced(costed(0.0123), "Traced prompt"),
