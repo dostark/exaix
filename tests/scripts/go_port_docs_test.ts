@@ -24,7 +24,7 @@ async function read(...parts: readonly string[]): Promise<string> {
 }
 
 Deno.test("go-port-prereq-docs: the strategy records the W0a evidence and D24 revise", async () => {
-  const strategy = await read(DOCS, "dev", "Exaix_Go_Port_Strategy.md");
+  const strategy = await read(DOCS, "dev", "go", "Exaix_Go_Port_Strategy.md");
   assertStringIncludes(strategy, "**W0a result (2026-11-19).**");
   assertStringIncludes(strategy, "D24 returns **revise**");
   assertStringIncludes(strategy, "**D26**");

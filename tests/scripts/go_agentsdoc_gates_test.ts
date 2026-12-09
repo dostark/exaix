@@ -20,8 +20,10 @@ async function initializeParent(parent: string): Promise<void> {
   await Deno.mkdir(join(docs, "planning"), { recursive: true });
   for (
     const path of [
-      "Exaix_Go_Port_Strategy.md",
-      "Exaix_Software_Factory_Design.md",
+      "go/Exaix_Go_Port_Strategy.md",
+      "go/Exaix_Software_Factory_Design.md",
+      "go/Go_Security_Baseline.md",
+      "go/README.md",
       "security/Security_Concept_Doc_13_Security_Roadmap_and_Gap_Register.md",
     ]
   ) {
