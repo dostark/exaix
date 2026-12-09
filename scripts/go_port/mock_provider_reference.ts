@@ -8,6 +8,7 @@
  */
 import { parse } from "@std/toml";
 import { fromFileUrl, join, resolve, toFileUrl } from "@std/path";
+import { z } from "zod";
 import { argValue } from "./cli_args.ts";
 import {
   CALL_SITE_CASES,
@@ -47,7 +48,18 @@ const PORTED_PROVIDERS = ["mock", "openai-chat"];
 const STRATEGY_PROMPTS = ["Implement the login page with tests.", "Please fix the bug.", "Hello there."];
 const AUTHORED_ROOT = ".";
 
-type TObservations = Readonly<Record<string, TJsonValue>>;
+const JsonObject = z.record(z.string(), z.json());
+const ConstructedObservations = z.array(z.object({ id: z.string(), calls: z.json() }));
+const Observations = z.object({
+  registered_providers: z.array(z.string()),
+  selection: z.array(z.object({ id: z.string(), reference: z.json() })),
+  mock: JsonObject,
+  tokens: JsonObject,
+  pricing: JsonObject,
+  rate: JsonObject,
+});
+
+type TObservations = z.infer<typeof Observations>;
 
 interface IManifest {
   readonly schema_version: number;
@@ -61,9 +73,9 @@ export async function prepareMockProviderSnapshot(snapshot: string): Promise<voi
 }
 
 function frozenConfigOf(authored: string): TJsonValue {
-  const value = parse(authored) as Record<string, TJsonValue>;
-  const system = (value.system ?? {}) as Record<string, TJsonValue>;
-  return { ...value, system: { root: AUTHORED_ROOT, ...system } } as TJsonValue;
+  const value = JsonObject.parse(parse(authored));
+  const system = JsonObject.parse(value.system ?? {});
+  return { ...value, system: { root: AUTHORED_ROOT, ...system } };
 }
 
 async function observe(snapshot: string): Promise<TObservations> {
@@ -104,7 +116,7 @@ async function observe(snapshot: string): Promise<TObservations> {
     }).output();
     const decoder = new TextDecoder();
     if (!result.success) throw new Error(decoder.decode(result.stderr).trim());
-    return JSON.parse(decoder.decode(result.stdout));
+    return Observations.parse(JSON.parse(decoder.decode(result.stdout)));
   });
 }
 
@@ -123,7 +135,7 @@ function goSelection(entry: ISelectionCase): TJsonValue {
 }
 
 function selectionFile(observed: TObservations): string {
-  const references = observed.selection as readonly { id: string; reference: TJsonValue }[];
+  const references = observed.selection;
   const cases = SELECTION_CASES.map((entry, index) => {
     const reference = references[index];
     if (reference?.id !== entry.id) throw new Error(`missing selection observation: ${entry.id}`);
@@ -140,8 +152,8 @@ function selectionFile(observed: TObservations): string {
 }
 
 function mockFile(observed: TObservations): string {
-  const mock = observed.mock as Readonly<Record<string, TJsonValue>>;
-  const references = mock.constructed as readonly { id: string; calls: TJsonValue }[];
+  const mock = observed.mock;
+  const references = ConstructedObservations.parse(mock.constructed);
   const constructed = CONSTRUCTED_CASES.map((entry, index) => {
     const reference = references[index];
     if (reference?.id !== entry.id) throw new Error(`missing constructed observation: ${entry.id}`);
@@ -163,9 +175,9 @@ function serialize(observed: TObservations): Record<string, string> {
   return {
     [MOCK_PROVIDER_FIXTURES.selection]: selectionFile(observed),
     [MOCK_PROVIDER_FIXTURES.mock]: mockFile(observed),
-    [MOCK_PROVIDER_FIXTURES.tokens]: provenance(observed.tokens as Record<string, TJsonValue>),
-    [MOCK_PROVIDER_FIXTURES.pricing]: provenance(observed.pricing as Record<string, TJsonValue>),
-    [MOCK_PROVIDER_FIXTURES.rate]: provenance(observed.rate as Record<string, TJsonValue>),
+    [MOCK_PROVIDER_FIXTURES.tokens]: provenance(observed.tokens),
+    [MOCK_PROVIDER_FIXTURES.pricing]: provenance(observed.pricing),
+    [MOCK_PROVIDER_FIXTURES.rate]: provenance(observed.rate),
   };
 }
 

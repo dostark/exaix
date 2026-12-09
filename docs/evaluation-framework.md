@@ -1,7 +1,7 @@
 # Exaix Evaluation Framework
 
-- **Version:** 1.7.0
-- **Date:** 2026-11-17
+- **Version:** 1.7.1
+- **Date:** 2026-12-09
 
 This guide is for people who write scenarios and extend the evaluation framework. It starts at section 4, because sections 1 to 3 (what the framework evaluates, the quick start, running scenarios, reading history and the report views) are in the User Guide [Evaluation](user_guide/evaluation.md) page. Section numbers are unchanged, so older references such as "section 12" still point to the right text.
 
@@ -1033,6 +1033,35 @@ The second row is not "a slightly negative skill." It is a skill whose measured 
 told apart from run-to-run noise on that cell, and the report says so plainly rather than implying
 precision the sample size doesn't support. It is now retired; its Exaix dev-guidance content lives
 in `.copilot/skills/exaix-development`, so the measured runtime skill no longer ships.
+
+### Generic planning response contract
+
+Keep `response-contract` as the source of the generic planning reply envelope.
+`PlanAdapter.getSchemaInstructions` owns the plan JSON schema and execution-tool
+instructions. It describes the JSON inside `<content>`. The skill specifies
+both the `<thought>` and `<content>` sections.
+
+The August run's daemon at `4842e4ff` constructed `AgentRunner` with its
+provider-only constructor, which used an adapter with empty schema
+instructions. The +0.557 result applies to that setup.
+
+On 2026-12-09, a follow-up at `ed7b4a03b` captured both prompts through
+`AgentRunner` with the current `PlanAdapter` and skill catalog. Both prompts
+contained identical schema instructions. The control set
+`EXA_EVAL_SUPPRESS_SKILLS=response-contract`. The treatment included that skill,
+and neither arm included any other skill. The three pairs covered synthetic
+refactoring, restart handling, and reporting tasks with one reply per arm and
+task. The read-only Codex CLI used GPT-6.1 Terra at low effort. No reply used a
+tool.
+
+| First reply check                                         | Adapter only | Adapter and skill |
+| --------------------------------------------------------- | -----------: | ----------------: |
+| Raw JSON passes `PlanSchema` and has a nonempty step list |          3/3 |               3/3 |
+| Both envelope tags are present, with nonempty `<thought>` |          0/3 |               3/3 |
+
+Control replies returned bare plan JSON, which the response parser accepts as
+content. This check measured reply format with one model on three tasks. Plan
+quality, execution success, and other models were outside this check.
 
 ### Reading a report: deltas, never absolute scores
 

@@ -33,7 +33,7 @@
     "kind": "skill",
     "artefactId": "response-contract",
     "status": "keep",
-    "rationale": "n=3 mean \u0394 +0.557, cost-neutral to cost-saving"
+    "rationale": "Owns the generic planning reply envelope. With PlanAdapter instructions in both arms, the envelope appeared in 3/3 replies with the skill and 0/3 without it. Both arms passed PlanSchema 3/3. See Generic planning response contract in docs/evaluation-framework.md."
   },
   {
     "kind": "skill",
