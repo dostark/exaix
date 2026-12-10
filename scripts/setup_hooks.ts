@@ -73,13 +73,14 @@ if [ -n "$STAGED_PATHS" ] && [ -z "$TOOLING_PATHS" ]; then
   deno task check:ste100-comments:staged || exit 1
   deno task check:md-path:staged || exit 1
   deno task check:doc-section-refs:staged || exit 1
+  # The Go-port tests clone snapshots; the hook's GIT_* variables would point those clones at this repo.
   GO_PORT_TESTS=\$(ls tests/scripts/go_port_*_test.ts 2>/dev/null || true)
   if command -v go >/dev/null 2>&1; then
-    deno test --allow-all $GO_PORT_TESTS || exit 1
+    env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE deno test --allow-all $GO_PORT_TESTS || exit 1
   else
     echo "⚠️  go is not on PATH; skipping go_port_go_stub_test.ts."
     GO_PORT_TESTS=\$(printf '%s\\n' "$GO_PORT_TESTS" | grep -v 'go_port_go_stub_test.ts' || true)
-    deno test --allow-all $GO_PORT_TESTS || exit 1
+    env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE deno test --allow-all $GO_PORT_TESTS || exit 1
   fi
   echo "✅ Tooling-only gates passed."
   exit 0
