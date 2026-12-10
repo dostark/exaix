@@ -4,8 +4,8 @@
  * @path scripts/go_port/scenario_runner_export.ts
  * @description Builds the data-only ci-smoke export for the Go scenario runner and its digest manifest. Every file
  * is read from the git tree of the frozen a956e0c8a commit, never from a working tree. The export holds the selected
- * scenario YAML files and, for the runnable mock cases, their request fixtures, cell configs and the Agents and
- * Skills Blueprints. It holds no executable, symlink or script file.
+ * scenario YAML files with their request fixtures, which the classifier reads, and, for the runnable mock cases,
+ * their cell configs and the Agents and Skills Blueprints. It holds no executable, symlink or script file.
  * @architectural-layer Tooling
  * Usage: deno run -A scripts/go_port/scenario_runner_export.ts --export=<dir outside the repository> [--repo=<git dir>]
  *        [--reference=<dir>] [--manifest=<file>]
@@ -119,12 +119,12 @@ function plannedFiles(cases: readonly IRecordedCase[], runnable: ReadonlySet<str
   for (const recorded of cases) {
     const source = `${FRAMEWORK}/${recorded.scenario_path}`;
     addPlanned(planned, { export_path: recorded.scenario_path, source_path: source, expected: recorded.yaml_sha256 });
-    if (!runnable.has(recorded.id)) continue;
     addPlanned(planned, {
       export_path: recorded.request_fixture,
       source_path: `${FRAMEWORK}/${recorded.request_fixture}`,
       expected: recorded.request_fixture_sha256,
     });
+    if (!runnable.has(recorded.id)) continue;
     for (const [config, expected] of Object.entries(recorded.config_sha256)) {
       addPlanned(planned, { export_path: config, source_path: config, expected });
     }
