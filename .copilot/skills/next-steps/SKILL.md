@@ -13,7 +13,7 @@ scope: dev
 title: "Next-Steps Skill (#next-steps)"
 description: Run plan-driven TDD step-by-step workflow with CI gates and per-step commits
 short_summary: "Prompt for iterating through exaix-dev-docs/planning/ steps one-by-one using TDD red-green-refactor with CI gates and commits."
-version: "1.6.4"
+version: "1.7.0"
 topics: ["tdd", "red-green-refactor", "planning", "steps", "ci", "commits", "reachability", "traceability"]
 qwen_skill: next-steps
 ---
@@ -295,6 +295,10 @@ G5. Every test implemented was EXECUTED and passed, including scenario/E2E. Agen
       other leaves the phase invisible to `grep -l '^status: COMPLETED'` or stuck as open.
       Reconcile PHASE_REGISTRY.md: grep every mention (pickup bullets, notes, Registry row)
       and remove/close per its "completed phases are not listed" rule.
+      In the same closing commit, append the Outcome row to the plan's `## Planning Quality`
+      section with the formula in #review-phase-code Phase 10, unless a #review-phase-code run
+      with verdict `✅ IMPLEMENTATION COMPLETE` already wrote it. Count every post-implementation
+      gap of the phase, including the gaps that remediation steps closed.
 
 Do / Don't
 - ✅ Write the test BEFORE the source (RED first).
@@ -315,6 +319,8 @@ Do / Don't
 - ✅ Re-ground on `git log --oneline` after a session gap; never trust chat alone.
 - ✅ Grep `ignore:.*CI` and re-run matches with `env -u CI` at G5.
 - ✅ Bump BOTH frontmatter status and prose header in the closing commit (G7).
+- ✅ Append the Outcome row to `## Planning Quality` in the closing commit (G7) when no
+  #review-phase-code run wrote it.
 - ❌ Implement source before the failing test.
 - ❌ Batch multiple steps into one commit.
 - ❌ Commit without checking `git branch --show-current` before and after `commit_plan_step`; concurrent sessions share one worktree, so a branch switch lands the commit on the wrong branch. Move the pointer (`git branch -f`) and keep the other branch's work.

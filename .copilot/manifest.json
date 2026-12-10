@@ -677,7 +677,7 @@
       "scope": "dev",
       "title": "Next-Steps Skill (#next-steps)",
       "short_summary": "Prompt for iterating through exaix-dev-docs/planning/ steps one-by-one using TDD red-green-refactor with CI gates and commits.",
-      "version": "1.6.4",
+      "version": "1.7.0",
       "topics": [
         "tdd",
         "red-green-refactor",
