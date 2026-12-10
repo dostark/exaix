@@ -171,6 +171,17 @@ describe("scripts/setup_hooks.ts", () => {
       );
     }
   });
+
+  it("fix(hooks): clears git-hook-injected GIT_* env vars before running the Go-port tooling tests", async () => {
+    const hookInstaller = await Deno.readTextFile("scripts/setup_hooks.ts");
+    const lines = hookInstaller.split("\n").filter((line) => line.includes("deno test --allow-all $GO_PORT_TESTS"));
+    assert(lines.length > 0, "the tooling-only path must still run the Go-port tests");
+    for (const line of lines) {
+      for (const gitVar of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"]) {
+        assertStringIncludes(line, `-u ${gitVar}`, `the Go-port test invocation must clear ${gitVar}`);
+      }
+    }
+  });
 });
 
 describe("pre-push submodule check", () => {

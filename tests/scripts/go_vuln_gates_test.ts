@@ -23,7 +23,7 @@ async function fixtureModule(dir: string, version: string): Promise<string> {
   await Deno.mkdir(fixture, { recursive: true });
   await Deno.writeTextFile(
     join(fixture, "go.mod"),
-    `module example.com/vulnfixture\n\ngo 1.27.4\n\nrequire golang.org/x/net ${version}\n`,
+    `module example.com/vulnfixture\n\ngo 1.27.5\n\nrequire golang.org/x/net ${version}\n`,
   );
   await Deno.writeTextFile(
     join(fixture, "main.go"),
@@ -57,7 +57,7 @@ Deno.test("go-vuln: the pinned scanner reports its identity and a clean module",
     const result = await make(repo, "vuln");
     assertEquals(result.code, 0, result.text);
     assertStringIncludes(result.text, "Scanner: govulncheck@v1.10.0");
-    assertStringIncludes(result.text, "Go: go1.27.4");
+    assertStringIncludes(result.text, "Go: go1.27.5");
     assertStringIncludes(result.text, "DB: https://vuln.go.dev");
     assertStringIncludes(result.text, "DB updated:");
     assertStringIncludes(result.text, "No vulnerabilities found.");

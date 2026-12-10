@@ -16,7 +16,7 @@ const REPO_ROOT = fromFileUrl(new URL("../../", import.meta.url));
 const checkout = await goCheckout(REPO_ROOT, Deno.env.get("EXAIX_REQUIRE_GO") === "1");
 const GO_ROOT = checkout ?? join(REPO_ROOT, "exaix-go");
 const GO = Deno.env.get("GO_BIN") ?? "go";
-const GO_VERSION = "go1.27.4";
+const GO_VERSION = "go1.27.5";
 
 interface IRun {
   readonly code: number;
@@ -68,7 +68,7 @@ Deno.test(
     try {
       await Deno.writeTextFile(
         join(dir, "go.mod"),
-        `module example.com/boundary\n\ngo 1.27.4\n\nrequire github.com/dostark/exaix-go v0.0.0\nreplace github.com/dostark/exaix-go => ${GO_ROOT}\n`,
+        `module example.com/boundary\n\ngo 1.27.5\n\nrequire github.com/dostark/exaix-go v0.0.0\nreplace github.com/dostark/exaix-go => ${GO_ROOT}\n`,
       );
       await Deno.writeTextFile(
         join(dir, "main.go"),
@@ -89,7 +89,7 @@ Deno.test(
   async () => {
     const workflow = await Deno.readTextFile(join(GO_ROOT, ".github", "workflows", "go.yml"));
     const makefile = await Deno.readTextFile(join(GO_ROOT, "Makefile"));
-    assertStringIncludes(workflow, 'go-version: "1.27.4"');
+    assertStringIncludes(workflow, 'go-version: "1.27.5"');
     assertStringIncludes(workflow, "GOTOOLCHAIN: local");
     assertStringIncludes(workflow, "fetch-depth: 0");
     assertStringIncludes(workflow, "make ci");
