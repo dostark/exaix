@@ -10,7 +10,7 @@ scope: dev
 title: "Post-Gap Analysis Skill (#review-phase-code)"
 description: Deep post-implementation review of a phase planning document — verifies what was built against the plan, delegates code quality review to #review-code, finds gaps, and writes remediation steps back into the document
 short_summary: "Deep review of an existing phase planning document: checks implementation against plan, delegates code quality to #review-code, finds gaps, and writes remediation steps back into the document."
-version: "1.9.2"
+version: "1.10.0"
 topics: [
   "planning",
   "gap-analysis",
@@ -111,6 +111,9 @@ Do / Don't
 - ❌ Accept a tracked limitation that prevents a required outcome.
 - ❌ Skip event payload typing.
 - ❌ Re-run #review-code's checklists — use its report.
+- ✅ Tag each gap `plan`, `evidence` or `impl` in the Gap Summary `Origin` column.
+- ✅ Append the Outcome row to `## Planning Quality` when the verdict is
+  `✅ IMPLEMENTATION COMPLETE`.
 
 Related: #review-phase-plan; #plan; #next-steps; #commit; #review-code (Phase 7);
 test-development.
@@ -263,6 +266,15 @@ delegated report in the Post-Gap Analysis, or leave both status fields open.
 
 Build a gap summary table before detailed entries.
 
+**Gap origin.** Tag each gap with one origin in the Gap Summary `Origin` column. Ask: would a
+correct implementation of the plan as written still have this gap?
+
+| Origin     | Use when                                                                                         |
+| ---------- | ------------------------------------------------------------------------------------------------ |
+| `plan`     | Yes. The plan was missing, ambiguous or wrong.                                                   |
+| `evidence` | The planned tests or acceptance checks could not show the criterion.                             |
+| `impl`     | No. The plan was clear and the code diverged. Quote the plan text that the code did not follow. |
+
 **Defense-layer accumulation.** When a gap's fix adds another runtime module or defense layer
 to a capability that already needed others, write two options into its Resolution: the code
 fix, and narrowing or dropping the requirement that creates the surface. Flag the choice for
@@ -290,8 +302,8 @@ Append using exactly:
 
 ### Gap Summary
 
-| # | Step | Severity | Description |
-| - | ---- | -------- | ----------- |
+| # | Step | Severity | Origin | Description |
+| - | ---- | -------- | ------ | ----------- |
 
 ### Gap Detail
 
@@ -347,12 +359,34 @@ let no other step's `depends_on` name it.
 ### Phase 10 — Finalize
 
 1. Bump the frontmatter version.
-1. Set Status to `🚧 Gap Remediation In Progress`.
+1. Set Status to `🚧 Gap Remediation In Progress` when gaps are open.
+1. Outcome score. When the verdict is `✅ IMPLEMENTATION COMPLETE`, append one Outcome row to
+   the plan's `## Planning Quality` section (create the section after `## Success Metrics` if
+   it is missing). Use the severity weights `w` 🔴 5, 🔒 5, 🟡 3, 🟠 2, 🔵 1 and:
+   - `N`: original steps, that is, the steps the plan had when implementation started.
+   - `M`: remediation steps added for post-implementation gaps (`PG-n`). Steps from a
+     pre-implementation remediation do not count.
+   - `D = Σ w × f / N` over all post-implementation gaps of the phase, with `f` = 1 for
+     `plan`, 0.5 for `evidence` and 0 for `impl`. An untagged gap counts as `plan`.
+   - `O = 100 − min(45, 9 × D) − min(25, 20 × M / N) − min(10, 5 × extra rounds) − min(10, 2 × residuals)`.
+     An extra round is a post-implementation review after the first that found gaps. A
+     residual is an open item at closure: a waived or accepted criterion, a
+     `PENDING VERIFICATION` row, a non-✅ ledger row or an owner item.
+
+   ```markdown
+   | Outcome | Band | D | RR | Post rounds | Residuals | Escape rate | Implementation fidelity |
+   | ------- | ---- | - | -- | ----------- | --------- | ----------- | ----------------------- |
+   ```
+
+   Bands: Strong ≥ 80, Adequate 65–79, Weak 50–64, Poor < 50. `RR = M / N`. The escape rate
+   is post-implementation gaps divided by all gaps of the phase. Implementation fidelity is
+   the weighted `impl` gaps per original step. It is not part of `O`.
 1. Run markdown lint.
 
 ## Output format
 
-1. Chat summary: gaps by severity + plan health.
+1. Chat summary: gaps by severity and origin, and plan health.
+1. The Outcome row, when the verdict is `✅ IMPLEMENTATION COMPLETE`.
 1. Gap summary table.
 1. Confirmation the plan got §F remediation steps.
 1. Blocking critical/security gaps needing immediate attention.

@@ -10,7 +10,7 @@ scope: dev
 title: "Pre-Gap Analysis Skill (#review-phase-plan)"
 description: Pre-implementation gap analysis of a phase planning document — finds ambiguities, missing contracts, and security risks before coding starts
 short_summary: "Review a phase plan against source, security, tests, reachability, and step workload; identify overloaded steps and specify bounded splits."
-version: "1.11.0"
+version: "1.12.0"
 topics: [
   "planning",
   "gap-analysis",
@@ -129,6 +129,10 @@ Do / Don't
   "before/during implementation" — mark `⏳ DEFERRED-TO-IMPLEMENTATION`, verdict stays
   `⚠️ GAPS FOUND`.
 - ✅ Bump the document version after writing gaps.
+- ✅ Compute the Readiness score (Phase 9A) on every review and record a row in
+  `## Planning Quality`, with the counts behind each part.
+- ❌ Pass a plan as READY TO IMPLEMENT when `R < 80`, a part is below its floor, or a 🔴,
+  🔒 or 🟡 gap is open — no score overrides an open blocker.
 - ✅ Use supplied documents as context.
 - ✅ Run Phase 7 on state-change/cross-component/new-event/threshold/opt-in steps — check
   for MISSING coverage, not just typing; flag a load-bearing class with no `@visible`
@@ -453,6 +457,56 @@ text (or the severity is down-weighted with a reason).
 
 Build the gap summary table before detailed entries.
 
+### Phase 9A — Readiness Score
+
+Compute the Readiness score `R` on every review, after Phase 9 and before Phase 10. Score
+the current plan text. A remediation report that says a gap is closed does not count until
+the plan contains the change. #remediate-plan-gaps never computes the score. The rationale
+and the calibration are in the [planning quality metric](../../../exaix-dev-docs/dev/Exaix_Phase_Planning_Quality_Metric.md).
+
+Severity weights `w`: 🔴 5, 🔒 5, 🟡 3, 🟠 2, 🔵 1.
+
+| Part                  | Max | Sub-metric         | Rule                                                                                                                                                                                                                  |
+| --------------------- | --- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S — Structure         | 10  | Required sections  | Fraction present of: Decision record, Scope, Exact values or Interfaces, Codebase Grounding, Requirement Cost, Implementation Plan, Step Workload, Reachability Ledger, Risks, Success Metrics, Sources.              |
+|                       | 15  | Step anatomy       | Fraction of steps with Goal, Dependencies, Actions, Planned Tests, Success Criteria and a valid step-manifest. A step that changes user-facing behavior also needs a Reader contract.                                  |
+| T — Traceability      | 10  | Criteria to tests  | Fraction of step success criteria that a named planned test covers.                                                                                                                                                   |
+|                       | 5   | Sourced decisions  | Fraction of decisions with a Source and the Steps that apply them.                                                                                                                                                    |
+|                       | 10  | Reachability       | Fraction of new production symbols with a ledger row that names a wiring step and a call site.                                                                                                                        |
+| G — Grounding         | 12  | Codebase grounding | 12, minus 4 for each unresolved `EXISTS-MISMATCH` or `NOT-FOUND-EXTEND` verdict, minus 2 for each cited path that does not resolve. The minimum is 0.                                                                  |
+|                       | 8   | Requirement cost   | Fraction of new requirements, tools and dependencies with a Requirement Cost row that includes the configuration-only alternative.                                                                                    |
+| V — Remediation state | 15  | Open gaps          | `15 − min(15, 3 × Σ w)` over the gaps that are open.                                                                                                                                                                  |
+|                       | 10  | Resolution quality | Fraction of resolved gaps whose Resolution names the changed step, decision or test, and whose change you found in the plan text. A deferred decision counts as open. An owner item counts as resolved only when the owner answered or the item names its owning phase. |
+|                       | 5   | No new gaps        | 5, minus 2 for each gap that the last remediation edits introduced. The minimum is 0.                                                                                                                                  |
+
+A fraction with an empty denominator gets the full points. On the first review, no gap is
+resolved and no remediation edit exists: Resolution quality is 10 and No new gaps is 5.
+Write the counts behind each part (for example `9/11` steps) so that a later review can
+count again.
+
+**Decision rule.** The verdict is `✅ READY TO IMPLEMENT` only when all three conditions are true:
+
+1. No 🔴, 🔒 or 🟡 gap is open. No score overrides this rule.
+1. `R ≥ 80`.
+1. Each part reaches 70 % of its maximum: `S ≥ 18`, `T ≥ 18`, `G ≥ 14`, `V ≥ 21`.
+
+Otherwise the verdict is `⚠️ GAPS FOUND`. For each part below its floor, register one 🟡 gap
+that names the sub-metrics to raise, lowest first.
+
+**Record.** Keep one `## Planning Quality` section directly after `## Success Metrics`.
+Append one row for each review. Do not change earlier rows. The first-round density is
+`W₁ / N`: the weighted gap total of the first review divided by the step count. It is an
+indicator and is not part of `R`.
+
+```markdown
+## Planning Quality
+
+| Review | Version | R | S | T | G | V | Open 🔴/🔒/🟡/🟠/🔵 | Below floor | First-round density | Verdict |
+| ------ | ------- | - | - | - | - | - | ------------------- | ----------- | ------------------- | ------- |
+```
+
+#review-phase-code appends the Outcome row to the same section when the phase is complete.
+
 ### Phase 10 — Apply In-Place Fixes and Write Gaps
 
 1. Fix trivial gaps in-place first; list them under `### In-Place Fixes`:
@@ -471,7 +525,10 @@ Build the gap summary table before detailed entries.
 
 ## Pre-Gap Analysis — <ISO date> — Verdict: ⚠️ GAPS FOUND / ✅ READY TO IMPLEMENT
 
-<!-- READY TO IMPLEMENT requires zero open 🔴 gaps, including 🔴 reachability gaps. -->
+<!-- READY TO IMPLEMENT requires no open 🔴, 🔒 or 🟡 gap (including 🔴 reachability gaps)
+     and a passed Phase 9A decision rule. -->
+
+**Readiness:** R = <n> — S <a>/25 · T <b>/25 · G <c>/20 · V <d>/30 — rule <passed | failed: reason>.
 
 ### Gap Summary
 
@@ -504,6 +561,8 @@ edits = not closed.
 ### Phase 11 — Finalize
 
 1. Bump the frontmatter version.
+1. Append the Phase 9A row to `## Planning Quality`. Make sure the verdict agrees with the
+   decision rule.
 1. No Reachability Ledger? Append an empty one.
 1. Grep-verify code-change resolutions; re-read doc-only resolutions one final time.
 1. Step-markers: every step `⏳ pending` — reset premature `✅ CORE`/`WIRED`/`[x]` (exempt
@@ -515,6 +574,8 @@ edits = not closed.
 ## Output format
 
 1. Chat summary: gaps by severity, in-place fixes, implementable verdict.
+1. Readiness scorecard: `R`, the four parts with their counts, the decision rule result and
+   each part below its floor.
 1. Gap summary table.
 1. Step Workload Assessment table, with concrete split proposals for overloaded steps.
 1. Confirmation the doc was updated (fixes + gap sections + actions list).
