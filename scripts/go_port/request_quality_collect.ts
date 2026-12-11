@@ -11,11 +11,14 @@
  */
 import { assessHeuristic } from "../../packages/quality-gate/src/heuristic_assessor.ts";
 import { LlmQualityAssessor } from "../../packages/quality-gate/src/llm_assessor.ts";
+import { enrichRequest } from "../../packages/quality-gate/src/request_enricher_llm.ts";
 import { buildQualityGateConfig, RequestQualityGate } from "../../packages/quality-gate/src/request_quality_gate.ts";
 import {
   type IRequestQualityAssessment,
   type IRequestQualityIssue,
   RequestQualityAssessmentSchema,
+  RequestQualityIssueSeverity,
+  RequestQualityIssueType,
 } from "../../packages/schemas/src/request_quality_assessment.ts";
 import { OutputValidator } from "../../packages/tool-runtime/src/output_validator.ts";
 
@@ -107,6 +110,58 @@ const VALID_ASSESSMENT_RESPONSE = JSON.stringify({
   issues: [],
   recommendation: "proceed",
 });
+
+/** The enricher prompt cases: the two kept issue sets and the D-275-16 replacement patterns. */
+const ENRICHER_CASES: ReadonlyArray<readonly [string, string, ReadonlyArray<IRequestQualityIssue>]> = [
+  [
+    "enricher-prompt-missing-context",
+    "Update the uploader so the progress bar stops at the end.",
+    [{
+      type: RequestQualityIssueType.MISSING_CONTEXT,
+      description: "The request names no file.",
+      severity: RequestQualityIssueSeverity.MAJOR,
+      suggestion: "Name the uploader file.",
+    }],
+  ],
+  [
+    "enricher-prompt-vague-ambiguous",
+    "Fix the thing in the API.",
+    [
+      {
+        type: RequestQualityIssueType.VAGUE,
+        description: "The change is not specific.",
+        severity: RequestQualityIssueSeverity.MAJOR,
+        suggestion: "State the change in one sentence.",
+      },
+      {
+        type: RequestQualityIssueType.AMBIGUOUS,
+        description: "Two endpoints match the request.",
+        severity: RequestQualityIssueSeverity.BLOCKER,
+        suggestion: "Name one endpoint.",
+      },
+    ],
+  ],
+  [
+    "enricher-prompt-dollar-ampersand",
+    "Fix the parser and keep $& in the error message.",
+    [{
+      type: RequestQualityIssueType.MISSING_CONTEXT,
+      description: "The request names no file.",
+      severity: RequestQualityIssueSeverity.MAJOR,
+      suggestion: "Name the parser file.",
+    }],
+  ],
+  [
+    "enricher-prompt-issues-placeholder",
+    "Fix the parser and keep {issues} literal in the prompt.",
+    [{
+      type: RequestQualityIssueType.MISSING_CONTEXT,
+      description: "The request names no file.",
+      severity: RequestQualityIssueSeverity.MAJOR,
+      suggestion: "Name the parser file.",
+    }],
+  ],
+];
 
 /** The assessor parser cases: valid shapes, every LLM-only issue type, malformed JSON and wrong shapes. */
 const PARSER_RESPONSES: ReadonlyArray<readonly [string, string]> = [
@@ -249,6 +304,13 @@ interface IRecordedAssessorParseCase {
   readonly result?: IRecordedAssessorResult;
 }
 
+interface IRecordedEnricherPromptCase {
+  readonly id: string;
+  readonly body: string;
+  readonly issues: ReadonlyArray<Readonly<IRequestQualityIssue>>;
+  readonly prompt: string;
+}
+
 /** Captures every prompt of the kept assessor, so the Go prompt builder can replay it. */
 class CapturingProvider {
   readonly id = "capture";
@@ -330,6 +392,19 @@ async function assessorCases(): Promise<{
   return { prompts, parse };
 }
 
+/** Records the kept enricher prompt for the two issue sets and the D-275-16 replacement patterns. */
+async function enricherCases(): Promise<IRecordedEnricherPromptCase[]> {
+  const provider = new CapturingProvider("Enriched request body.");
+  const prompts: IRecordedEnricherPromptCase[] = [];
+  for (const [id, body, issues] of ENRICHER_CASES) {
+    provider.prompts.length = 0;
+    await enrichRequest(provider, body, [...issues]);
+    if (provider.prompts.length !== 1) throw new Error(`enricher calls for ${id}: ${provider.prompts.length}`);
+    prompts.push({ id, body, issues, prompt: provider.prompts[0] });
+  }
+  return prompts;
+}
+
 function bodyOf(id: string): string {
   const found = BODIES.find(([name]) => name === id);
   if (!found) throw new Error(`unknown body ${id}`);
@@ -358,6 +433,7 @@ async function collectRequestQuality(): Promise<IRecordedFile[]> {
     heuristic: BODIES.map(([id, body]) => ({ id, body, result: recorded(assessHeuristic(body)) })),
     gate: await gateCases(),
     assessor: await assessorCases(),
+    enricher: { prompts: await enricherCases() },
   };
   return [{ name: FILE_NAME, text: `${JSON.stringify(value, null, 2)}\n` }];
 }
