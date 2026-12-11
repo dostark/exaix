@@ -10,8 +10,14 @@
  * Usage: not run directly; scripts/go_port/request_quality_reference.ts runs it inside the frozen snapshot.
  */
 import { assessHeuristic } from "../../packages/quality-gate/src/heuristic_assessor.ts";
+import { LlmQualityAssessor } from "../../packages/quality-gate/src/llm_assessor.ts";
 import { buildQualityGateConfig, RequestQualityGate } from "../../packages/quality-gate/src/request_quality_gate.ts";
-import type { IRequestQualityAssessment } from "../../packages/schemas/src/request_quality_assessment.ts";
+import {
+  type IRequestQualityAssessment,
+  type IRequestQualityIssue,
+  RequestQualityAssessmentSchema,
+} from "../../packages/schemas/src/request_quality_assessment.ts";
+import { OutputValidator } from "../../packages/tool-runtime/src/output_validator.ts";
 
 /** One recorded fixture file and its exact bytes. */
 interface IRecordedFile {
@@ -84,6 +90,129 @@ const GATE_BODIES: readonly string[] = [
   "full-marks",
 ];
 
+/** The bodies that exercise the D-275-16 replacement patterns in the assessor prompt. */
+const ASSESSOR_PROMPT_BODIES: ReadonlyArray<readonly [string, string]> = [
+  ["dollar-ampersand", "Fix the parser and keep $& in the error message."],
+  ["dollar-dollar", "Fix the report so it prints $$ instead of the matched text."],
+  ["dollar-backtick", "Document $` in the prompt template guide."],
+  ["dollar-quote", "Document $' in the prompt template guide."],
+  ["request-text-placeholder", "Replace {requestText} only once in the template."],
+  ["replacement-mix", "Keep $&, $$, $`, $' and {requestText} literal in the assessor prompt."],
+];
+
+/** The valid assessment that the capturing provider returns, so the assessor runs its normal path. */
+const VALID_ASSESSMENT_RESPONSE = JSON.stringify({
+  score: 72,
+  level: "good",
+  issues: [],
+  recommendation: "proceed",
+});
+
+/** The assessor parser cases: valid shapes, every LLM-only issue type, malformed JSON and wrong shapes. */
+const PARSER_RESPONSES: ReadonlyArray<readonly [string, string]> = [
+  [
+    "valid-proceed",
+    JSON.stringify({ score: 72, level: "good", issues: [], recommendation: "proceed" }),
+  ],
+  [
+    "valid-enriched",
+    JSON.stringify({
+      score: 60,
+      level: "acceptable",
+      issues: [{
+        type: "ambiguous",
+        description: "The request names two possible targets.",
+        severity: "major",
+        suggestion: "Name one target.",
+      }],
+      recommendation: "auto-enrich",
+      enrichedBody: "Update src/parser.go and keep one target.",
+    }),
+  ],
+  [
+    "llm-issue-conflicting",
+    JSON.stringify({
+      score: 45,
+      level: "poor",
+      issues: [{
+        type: "conflicting",
+        description: "The request asks for both a fixed and a relative path.",
+        severity: "blocker",
+        suggestion: "Choose one path form.",
+      }],
+      recommendation: "needs-clarification",
+    }),
+  ],
+  [
+    "llm-issue-too-broad",
+    JSON.stringify({
+      score: 40,
+      level: "poor",
+      issues: [{
+        type: "too_broad",
+        description: "The request covers the whole application.",
+        severity: "major",
+        suggestion: "Limit the change to one module.",
+      }],
+      recommendation: "needs-clarification",
+    }),
+  ],
+  [
+    "llm-issue-no-acceptance-criteria",
+    JSON.stringify({
+      score: 55,
+      level: "acceptable",
+      issues: [{
+        type: "no_acceptance_criteria",
+        description: "The request has no way to check the result.",
+        severity: "major",
+        suggestion: "State the expected output.",
+      }],
+      recommendation: "auto-enrich",
+    }),
+  ],
+  ["malformed-json", "not a json object"],
+  [
+    "wrong-shape-missing-score",
+    JSON.stringify({ level: "good", issues: [], recommendation: "proceed" }),
+  ],
+  [
+    "wrong-shape-score-range",
+    JSON.stringify({ score: 101, level: "excellent", issues: [], recommendation: "proceed" }),
+  ],
+  [
+    "wrong-shape-level",
+    JSON.stringify({ score: 72, level: "great", issues: [], recommendation: "proceed" }),
+  ],
+  [
+    "wrong-shape-recommendation",
+    JSON.stringify({ score: 72, level: "good", issues: [], recommendation: "ship-it" }),
+  ],
+  [
+    "wrong-shape-issue-type",
+    JSON.stringify({
+      score: 72,
+      level: "good",
+      issues: [{
+        type: "unknown_issue",
+        description: "A description",
+        severity: "major",
+        suggestion: "A suggestion",
+      }],
+      recommendation: "proceed",
+    }),
+  ],
+  [
+    "wrong-shape-issue-empty-description",
+    JSON.stringify({
+      score: 72,
+      level: "good",
+      issues: [{ type: "vague", description: "", severity: "major", suggestion: "A suggestion" }],
+      recommendation: "proceed",
+    }),
+  ],
+];
+
 interface IRecordedAssessment {
   readonly score: number;
   readonly level: string;
@@ -99,20 +228,106 @@ interface IRecordedGateCase {
   readonly result: IRecordedAssessment;
 }
 
+interface IRecordedAssessorPromptCase {
+  readonly id: string;
+  readonly body: string;
+  readonly prompt: string;
+}
+
+interface IRecordedAssessorResult {
+  readonly score: number;
+  readonly level: string;
+  readonly issues: ReadonlyArray<Readonly<Record<string, string>>>;
+  readonly recommendation: string;
+  readonly enrichedBody?: string;
+}
+
+interface IRecordedAssessorParseCase {
+  readonly id: string;
+  readonly response: string;
+  readonly valid: boolean;
+  readonly result?: IRecordedAssessorResult;
+}
+
+/** Captures every prompt of the kept assessor, so the Go prompt builder can replay it. */
+class CapturingProvider {
+  readonly id = "capture";
+  readonly prompts: string[] = [];
+
+  constructor(private readonly content: string) {}
+
+  generate(prompt: string): Promise<{
+    content: string;
+    usage: { promptTokens: number; completionTokens: number; totalTokens: number };
+    model: string;
+    provider: string;
+  }> {
+    this.prompts.push(prompt);
+    return Promise.resolve({
+      content: this.content,
+      usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+      model: this.id,
+      provider: this.id,
+    });
+  }
+}
+
+function recordedIssueFields(issues: ReadonlyArray<Readonly<IRequestQualityIssue>>): ReadonlyArray<
+  Readonly<Record<string, string>>
+> {
+  return issues.map((issue) => ({
+    type: issue.type,
+    description: issue.description,
+    severity: issue.severity,
+    suggestion: issue.suggestion,
+  }));
+}
+
 /** Keeps the deterministic fields. The assessment time and duration are dropped. */
 function recorded(result: IRequestQualityAssessment): IRecordedAssessment {
   return {
     score: result.score,
     level: result.level,
-    issues: result.issues.map((issue) => ({
-      type: issue.type,
-      description: issue.description,
-      severity: issue.severity,
-      suggestion: issue.suggestion,
-    })),
+    issues: recordedIssueFields(result.issues),
     recommendation: result.recommendation,
     mode: String(result.metadata.mode),
   };
+}
+
+/** Records the assessor prompt and parser cases. The metadata fields are injected after validation. */
+async function assessorCases(): Promise<{
+  prompts: IRecordedAssessorPromptCase[];
+  parse: IRecordedAssessorParseCase[];
+}> {
+  const provider = new CapturingProvider(VALID_ASSESSMENT_RESPONSE);
+  const assessor = new LlmQualityAssessor(provider, new OutputValidator());
+  const prompts: IRecordedAssessorPromptCase[] = [];
+  for (const [id, body] of [...BODIES, ...ASSESSOR_PROMPT_BODIES]) {
+    provider.prompts.length = 0;
+    await assessor.assess(body);
+    if (provider.prompts.length !== 1) throw new Error(`assessor calls for ${id}: ${provider.prompts.length}`);
+    prompts.push({ id, body, prompt: provider.prompts[0] });
+  }
+
+  const validator = new OutputValidator();
+  const schema = RequestQualityAssessmentSchema.omit({ metadata: true });
+  const parse = PARSER_RESPONSES.map(([id, response]): IRecordedAssessorParseCase => {
+    const validation = validator.validate(response, schema);
+    if (!validation.success || !validation.value) return { id, response, valid: false };
+    return {
+      id,
+      response,
+      valid: true,
+      result: {
+        score: validation.value.score,
+        level: validation.value.level,
+        issues: recordedIssueFields(validation.value.issues),
+        recommendation: validation.value.recommendation,
+        ...(validation.value.enrichedBody === undefined ? {} : { enrichedBody: validation.value.enrichedBody }),
+      },
+    };
+  });
+  return { prompts, parse };
 }
 
 function bodyOf(id: string): string {
@@ -142,6 +357,7 @@ async function collectRequestQuality(): Promise<IRecordedFile[]> {
     lockfile: LOCKFILE,
     heuristic: BODIES.map(([id, body]) => ({ id, body, result: recorded(assessHeuristic(body)) })),
     gate: await gateCases(),
+    assessor: await assessorCases(),
   };
   return [{ name: FILE_NAME, text: `${JSON.stringify(value, null, 2)}\n` }];
 }
