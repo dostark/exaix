@@ -341,13 +341,15 @@ function pathTokensFromSpan(span: string): string[] {
   return tokens;
 }
 
-/** Scenario-framework request fixtures are agent task PROMPTS that legitimately name files which may not exist in this repo. Generated run output is scratch, not docs. */
+/** Scenario-framework and exaix-go request fixtures are agent task PROMPTS that legitimately name files which may not exist in this repo. Generated run output is scratch, not docs. */
 function isNonDocMarkdown(relPath: string): boolean {
   return (
     relPath.includes("scenario_framework/fixtures/") ||
     relPath.includes("scenario_framework/output/") ||
     relPath.includes("/fixtures/requests/") ||
-    relPath.includes("Workspace/Requests/")
+    relPath.includes("Workspace/Requests/") ||
+    relPath.includes("exaix-go/testdata/scenarios/fixtures/") ||
+    relPath.includes("exaix-go/internal/core/l0/testdata/gate_controls/")
   );
 }
 

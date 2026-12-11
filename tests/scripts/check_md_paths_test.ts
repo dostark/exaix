@@ -463,6 +463,31 @@ Deno.test("[md-backtick] wrapping does not double-backtick or corrupt a path alr
   }
 });
 
+Deno.test("[md-paths] exaix-go request-prompt fixtures are not docs, other exaix-go markdown still is", async () => {
+  const { root, cleanup } = await sandbox();
+  try {
+    const prompt = "Rename the key in `docs/gone.md` and update src/api/gone.ts.\n";
+    const fixtureDirs = [
+      ["exaix-go", "testdata", "scenarios", "fixtures"],
+      ["exaix-go", "internal", "core", "l0", "testdata", "gate_controls"],
+    ];
+    for (const dir of fixtureDirs) {
+      await ensureDir(join(root, ...dir));
+      await Deno.writeTextFile(join(root, ...dir, "request-prompt.md"), prompt);
+    }
+    await ensureDir(join(root, "exaix-go", "docs"));
+    await Deno.writeTextFile(join(root, "exaix-go", "docs", "guide.md"), prompt);
+    const r = await checkMdPaths(root);
+    assertEquals(
+      [...new Set(r.violations.map((v) => v.file))],
+      ["exaix-go/docs/guide.md"],
+      JSON.stringify(r.violations),
+    );
+  } finally {
+    cleanup();
+  }
+});
+
 Deno.test("[md-paths] scans nested markdown and resolves relative to each file's own dir", async () => {
   const { root, cleanup } = await sandbox();
   try {
