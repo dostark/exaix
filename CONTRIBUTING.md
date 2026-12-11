@@ -391,6 +391,11 @@ worktree-level):
 - Plan-doc step work: `scripts/commit_plan_step.ts` (see the
   `commit`/`submodule-workflow` skills — canonical source
   [`.copilot/skills/submodule-workflow/SKILL.md`](.copilot/skills/submodule-workflow/SKILL.md)).
+  After a hook rejection, re-stage the fix and rerun with the same message. To change the
+  message or a committed submodule, run `deno run -A scripts/commit_plan_step.ts --abort`
+  first: it soft-resets the committed submodules, restores the staged pointers and removes
+  the receipt. Before it commits, the script runs the Markdown path check on `.md` files
+  staged in a code submodule.
 - Ad-hoc doc/code changes: commit the submodule first, then the parent
   pointer bump, per the same skill.
 

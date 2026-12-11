@@ -3,6 +3,7 @@
  * @module CommitPlanStep
  * @path scripts/commit_plan_step.ts
  * @description Commits staged plan changes and child trees before recording their gitlinks in the parent.
+ * A rerun resumes a rejected commit; --abort rolls back the committed children and removes the receipt.
  * Usage: deno run -A scripts/commit_plan_step.ts <message-file> [--commit] | --abort
  * @architectural-layer Tooling
  * @dependencies [scripts/check_commit_msg.ts, scripts/check_md_paths.ts, scripts/plan_git.ts]
