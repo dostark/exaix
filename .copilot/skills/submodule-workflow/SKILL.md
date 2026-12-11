@@ -63,10 +63,10 @@ For these, do NOT commit the submodule first:
    orchestrator so both land together.
 5. **Different failure mode — the submodule commit SUCCEEDS but the parent's
    `check_commit_msg.ts` rejects the message** (Structural Bloom, Component Traceability —
-   see `#commit`): do NOT roll back the submodule. Confirm `git -C exaix-dev-docs
-   log --oneline -1`, fix the message, and commit the parent directly — `git add
-   exaix-dev-docs <staged parent files> && git commit -F <fixed-msg>` — skipping
-   `commit_plan_step.ts` (it would re-commit nothing staged).
+   see `#commit`): run `deno run -A scripts/commit_plan_step.ts --abort`, fix the
+   message, and rerun the orchestrator. `--abort` soft-resets the committed submodules,
+   restores the staged pointers and removes the receipt. A hand-made parent commit leaves
+   the receipt behind and blocks the next plan step.
 
 Source-submodule plan step (the plan doc is in `exaix-dev-docs`, the code is in `unslop-ts`, and the phase forbids moving the parent pointer):
 

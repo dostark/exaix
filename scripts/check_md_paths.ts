@@ -887,7 +887,8 @@ function formatViolation(v: IMdPathViolation): string {
   return `  ${v.file}:${v.line}  ${v.reference}${suffix}`;
 }
 
-function reportViolations(r: IMdPathResult): void {
+/** Print each violation of a failed check to stderr. */
+export function reportViolations(r: IMdPathResult): void {
   if (r.violations.length > 0) {
     console.error(`❌ ${r.violations.length} stale markdown path reference(s):`);
     for (const v of r.violations) console.error(formatViolation(v));

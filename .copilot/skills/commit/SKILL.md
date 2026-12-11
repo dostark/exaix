@@ -56,6 +56,14 @@ Plan-step commits (phase-plan implementation)
   `token`` line is an added staged-plan line; each `→` path is a staged parent file;
   deferrals have a Reachability Ledger row; no `- [ ]` stays open. It commits the
   submodule first, bumps the parent pointer, then commits the parent.
+- A hook rejects after a child commit: fix the files of a child that is not yet committed,
+  re-stage them and rerun with the same message. The rerun reads the new staged files. To
+  change the message or a committed child, run
+  `deno run -A scripts/commit_plan_step.ts --abort` first. It soft-resets each committed
+  child, restores the parent gitlinks and removes the receipt. Do not reset by hand: the
+  receipt stays and blocks the next plan step.
+- The orchestrator runs the parent Markdown path check on `.md` files staged in a code
+  child before it commits anything.
 
 Required validation before commit
 

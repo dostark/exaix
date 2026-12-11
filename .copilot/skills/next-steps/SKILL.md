@@ -258,9 +258,9 @@ Commit (plan-step — spans submodule plan doc + parent code)
       committed separately: `git -C exaix-dev-docs reset --soft HEAD~1`, re-run step 26.
       Blocks on a missing/un-backticked `→ path` or lingering `- [ ]`? Fix the doc line,
       re-stage, retry.
-  26b. Submodule commit SUCCEEDED but the parent gate rejects the plan-doc lines? AMEND the
-      submodule commit (`git -C exaix-dev-docs add <doc> && git -C exaix-dev-docs commit
-      --amend --no-edit`), re-stage the pointer, commit the parent directly.
+  26b. Submodule commit SUCCEEDED but the parent gate rejects the plan-doc lines? Run
+      `deno run -A scripts/commit_plan_step.ts --abort`, fix and re-stage the doc, rerun
+      step 26. Do not amend or reset by hand: the receipt stays and blocks the next step.
 
 PHASE-COMPLETION GATE (ONCE, after the last step, before declaring the phase complete)
   MANDATORY — a "finalize"/"wrap up" instruction triggers it, not waives it. Green tests +

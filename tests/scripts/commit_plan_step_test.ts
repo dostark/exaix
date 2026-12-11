@@ -80,16 +80,20 @@ async function plan(parent: string, path: string): Promise<void> {
   await stage(join(parent, DOCS), "plan.md", lines.join("\n"));
 }
 
-function run(parent: string): Promise<{ code: number; text: string }> {
+function run(parent: string, ...args: string[]): Promise<{ code: number; text: string }> {
   return command(parent, "deno", [
     "run",
     "-A",
     "--config",
     join(ROOT, "deno.json"),
     join(ROOT, "scripts/commit_plan_step.ts"),
-    MESSAGE,
-    "--commit",
+    ...(args.length ? args : [MESSAGE, "--commit"]),
   ]);
+}
+
+async function rejectContent(cwd: string, text: string): Promise<void> {
+  const hook = await git(cwd, "rev-parse", "--path-format=absolute", "--git-path", "hooks/pre-commit");
+  await Deno.writeTextFile(hook, `#!/bin/sh\n! git grep --cached -q "${text}"\n`, { mode: 0o755 });
 }
 
 Deno.test("plan-step resumes child and parent rejections and checks all three revisions", async () => {
@@ -124,6 +128,70 @@ Deno.test("plan-step resumes child and parent rejections and checks all three re
     assertEquals(await git(parent, "rev-parse", "HEAD^"), parentBase);
     assertEquals(await git(parent, "rev-parse", "HEAD:exaix-go"), goRev);
     assertEquals(await git(parent, "rev-parse", "HEAD:exaix-dev-docs"), docsRev);
+  });
+});
+
+Deno.test("plan-step retry commits a child fix staged after the first rejection", async () => {
+  await withTempDir(async (dir) => {
+    const parent = await fixture(dir);
+    const go = join(parent, GO);
+    const base = await git(go, "rev-parse", "HEAD");
+    await plan(parent, GO + "/" + SHARED);
+    await stage(go, SHARED, "package broken\n");
+    await rejectContent(go, "broken");
+    assertStringIncludes((await run(parent)).text, "Commit rejected in exaix-go");
+    await stage(go, SHARED, "package example\n");
+    const result = await run(parent);
+    assertEquals(result.code, 0, result.text);
+    assertEquals(await git(go, "rev-parse", "HEAD^"), base);
+    assertEquals(await git(go, "show", "HEAD:" + SHARED), "package example");
+    assertEquals(await git(parent, "rev-parse", "HEAD:exaix-go"), await git(go, "rev-parse", "HEAD"));
+  });
+});
+
+Deno.test("plan-step abort restores every child, the parent index and the receipt", async () => {
+  await withTempDir(async (dir) => {
+    const parent = await fixture(dir);
+    const go = join(parent, GO);
+    const docs = join(parent, DOCS);
+    const docsBase = await git(docs, "rev-parse", "HEAD");
+    assertStringIncludes((await run(parent, "--abort")).text, "No plan-step commit is pending");
+    await plan(parent, GO + "/" + SHARED);
+    await stage(go, SHARED, "package broken\n");
+    await rejectContent(go, "broken");
+    assertStringIncludes((await run(parent)).text, "Commit rejected in exaix-go");
+    assertEquals(await git(docs, "rev-parse", "HEAD^"), docsBase);
+    await git(docs, "commit", "--allow-empty", "-m", "later work");
+    assertStringIncludes((await run(parent, "--abort")).text, "Child revision changed in exaix-dev-docs");
+    await git(docs, "reset", "--soft", "HEAD~1");
+    const aborted = await run(parent, "--abort");
+    assertEquals(aborted.code, 0, aborted.text);
+    assertEquals(await git(docs, "rev-parse", "HEAD"), docsBase);
+    assertEquals(await git(docs, "diff", "--cached", "--name-only"), "plan.md");
+    assertEquals(await git(parent, "rev-parse", ":exaix-dev-docs"), docsBase);
+    const receipt = await git(parent, "rev-parse", "--git-path", "plan-step-receipt.json");
+    assertEquals(await Deno.stat(join(parent, receipt)).then(() => true, () => false), false);
+    await stage(go, SHARED, "package example\n");
+    const result = await run(parent);
+    assertEquals(result.code, 0, result.text);
+    assertEquals(await git(docs, "rev-parse", "HEAD^"), docsBase);
+  });
+});
+
+Deno.test("plan-step preflight checks Markdown paths staged in a code child", async () => {
+  await withTempDir(async (dir) => {
+    const parent = await fixture(dir);
+    const go = join(parent, GO);
+    const base = await git(go, "rev-parse", "HEAD");
+    await plan(parent, GO + "/guide.md");
+    await stage(go, "guide.md", "See [the guide](missing.md).\n");
+    const refused = await run(parent);
+    assertEquals(refused.code, 1, refused.text);
+    assertStringIncludes(refused.text, "exaix-go/guide.md");
+    assertEquals(await git(go, "rev-parse", "HEAD"), base);
+    await stage(go, "guide.md", "See [the readme](README.md).\n");
+    const result = await run(parent);
+    assertEquals(result.code, 0, result.text);
   });
 });
 

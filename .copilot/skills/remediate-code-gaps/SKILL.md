@@ -165,13 +165,11 @@ Spans the submodule plan doc (the ✅/deferred marks) and the parent source → 
    committed separately: `git -C exaix-dev-docs reset --soft HEAD~1`, re-run.
 1. Submodule commit SUCCEEDED but a PARENT pre-commit gate rejects — the message check
    (`check_commit_msg.ts`) OR any staged-file gate (e.g. `check:ste100-comments:staged`,
-   `check:md-path:staged`)? Do NOT roll back the submodule, it is already valid. Confirm
-   `git -C exaix-dev-docs log --oneline -1`, fix the message or the offending comment, then
-   commit the parent directly (`git add <parent files> exaix-dev-docs && git commit -F <msg>`).
-   Parent rejects the `→ path`
-   convention itself? AMEND the submodule commit (`git -C exaix-dev-docs add <planning-doc>
-   && git -C exaix-dev-docs commit --amend --no-edit`) so every item line stays an added
-   line of `HEAD~1..HEAD`, re-stage the pointer, commit the parent directly.
+   `check:md-path:staged`)? A fix to parent files or to the message needs
+   `deno run -A scripts/commit_plan_step.ts --abort` first; then fix, re-stage and rerun.
+   `--abort` soft-resets the committed submodules and removes the receipt, so the rerun
+   keeps every plan line an added line of `HEAD~1..HEAD`. Do not amend or commit the
+   parent by hand: the receipt stays and blocks the next step.
 
 ## Output Format
 

@@ -6,7 +6,7 @@
  * clean-codebase skill names the staged md-path ratchet as the enforceable gate.
  * Regression for phase-162 Step 12: the plan doc's criteria arrows used the internal
  * submodule path, which the parent commit gate rejected ("…not among this commit's
- * changed files"); the fix (gitlink `exaix-dev-docs` arrow + amending the submodule
+ * changed files"); the fix (gitlink `exaix-dev-docs` arrow + rolling back the submodule
  * commit instead of adding a follow-up one) had to be reverse-engineered from
  * check_commit_msg.ts + a phase-144 precedent. Also regression for phase-163's
  * self-improvement-retro: a `→ \`path\`` line with extra backtick-wrapped code
@@ -31,12 +31,12 @@ Deno.test("Agent docs: next-steps documents the gitlink arrow for plan-doc crite
   );
   assertStringIncludes(
     md,
-    "--amend --no-edit",
-    "next-steps should direct amending the submodule commit when the parent gate rejects plan-doc lines",
+    "commit_plan_step.ts --abort",
+    "next-steps should direct the orchestrator abort when the parent gate rejects plan-doc lines",
   );
 });
 
-Deno.test("Agent docs: remediate-code-gaps documents the same arrow + amend rules", async () => {
+Deno.test("Agent docs: remediate-code-gaps documents the same arrow + abort rules", async () => {
   const md = await Deno.readTextFile(".copilot/skills/remediate-code-gaps/SKILL.md");
 
   assert(
@@ -45,8 +45,8 @@ Deno.test("Agent docs: remediate-code-gaps documents the same arrow + amend rule
   );
   assertStringIncludes(
     md,
-    "--amend --no-edit",
-    "remediate-code-gaps should direct amending the submodule commit when the parent gate rejects plan-doc lines",
+    "commit_plan_step.ts --abort",
+    "remediate-code-gaps should direct the orchestrator abort when the parent gate rejects plan-doc lines",
   );
   assertStringIncludes(
     md,
