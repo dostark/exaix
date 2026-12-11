@@ -142,8 +142,10 @@ goal, and success metrics as requirements in their own right — not superseded 
 
 ### Phase 1b — Required Outcome & Falsification Matrix
 
-Derive the system-level outcomes the problem statement requires, INDEPENDENTLY of done
-criteria:
+Start from the plan's `## Falsification Matrix`: run each of its rows against the code, and
+record a row whose planned test does not fail when the case is introduced as a gap. Then
+derive the system-level outcomes the problem statement requires, INDEPENDENTLY of done
+criteria, and add the rows the plan missed:
 
 | Required outcome      | Production evidence                        | Adversarial case      | Verdict     |
 | --------------------- | ------------------------------------------ | --------------------- | ----------- |
@@ -275,6 +277,17 @@ correct implementation of the plan as written still have this gap?
 | `evidence` | The planned tests or acceptance checks could not show the criterion.                             |
 | `impl`     | No. The plan was clear and the code diverged. Quote the plan text that the code did not follow. |
 
+**Missed by.** Tag each `plan` and `evidence` gap in the Gap Summary `Missed by` column with
+the #review-phase-plan check that should have found it before implementation:
+`review-phase-plan Phase <n>` when that phase's checklist covers the case and the review
+read past it, or `no check` when no checklist item covers it. Write `—` for an `impl` gap.
+Each `no check` row is a mandatory skill patch in #self-improvement-retro.
+
+**Documented sets.** For every set of values that the code defines and a document lists
+(refusal reasons, states, event names, exit codes), derive the set from the code: the
+constants, the union type or the switch that returns them. Compare it with the set in the
+user docs and the plan. A value in one and not the other is a gap. Do not pin a count.
+
 **Defense-layer accumulation.** When a gap's fix adds another runtime module or defense layer
 to a capability that already needed others, write two options into its Resolution: the code
 fix, and narrowing or dropping the requirement that creates the surface. Flag the choice for
@@ -302,8 +315,8 @@ Append using exactly:
 
 ### Gap Summary
 
-| # | Step | Severity | Origin | Description |
-| - | ---- | -------- | ------ | ----------- |
+| # | Step | Severity | Origin | Missed by | Description |
+| - | ---- | -------- | ------ | --------- | ----------- |
 
 ### Gap Detail
 

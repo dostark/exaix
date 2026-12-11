@@ -124,6 +124,9 @@ Position in the loop — this skill is the terminal step:
      add/extend a focused test under `tests/agents/` so the fix is enforced, not just documented.
    - Process-level gap → note it in the phase doc's Retrospective section with a pointer
      to the patch.
+   - **Escaped gap with `Missed by: no check`** (the Post-Gap Gap Summary) → a mandatory
+     patch: add the missing check to the review skill phase that owns the area. It cannot
+     be DEFERRED or REJECTED.
    - Each finding gets one of: **PATCHED** (with the diff), **DEFERRED** (with reason +
      owner), or **REJECTED** (with rationale). No finding dies silently.
 

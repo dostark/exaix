@@ -253,6 +253,9 @@ Do not create an ADR or a glossary hierarchy automatically.
    real-run reachability.
 1. **Reachability Ledger (§E)**: seeded empty table (#next-steps maintains. Phase cannot
    close while a row is ⏳).
+1. **Falsification Matrix**: for each required outcome, the adversarial cases of the five
+   [review-phase-plan Phase 2E](../review-phase-plan/SKILL.md#phase-2e--falsification-matrix-failure-modes)
+   categories, each with the planned test that fails when the case breaks the outcome.
 1. **Documentation Updates (§3D)**: mandatory final step.
 1. **Success Metrics**: quantitative targets. An opt-in reachability metric per
    `enabled`-style flag.
@@ -320,6 +323,10 @@ For every new/modified interface, payload, or schema field: exact per-component 
 conditions. Name the reading component. Document the end-to-end flow and require a named
 test exercising the complete chain.
 
+Each row of a table that defines behavior (a State × Trigger matrix, an exact-values list, a
+refusal-reason list) names the planned test that covers it, or one table-driven test walks
+the whole table.
+
 #### E. Reachability & integration anchoring (the production-dead guard)
 
 TDD/coverage/grounding all pass on production-dead code — a test-only consumer keeps it
@@ -372,6 +379,9 @@ Run before writing any step's Actions/Notes (mandatory, like §2F):
    For NOT-FOUND, identify a new interface or correct the name.
 1. **Call-site tracing** — read each claimed call/data-flow at its real call site.
    Check parameters, return types, and hidden indirection. Claim that options reach `generate()` only if it accepts them. Write real behavior, not assumed.
+   For each call the plan adds into an existing component, read the callee's refusal and limit
+   branches (mode, scope, size, authorization, locks) and state how the new caller meets each.
+   A matching signature is not a trace.
 1. **Side-effect audit** — `Deno.env.get/set/delete` (request-time mutation is always a gap),
    static mutable state, module-level `let` accumulators. Note whether each side effect is
    removed or preserved.
