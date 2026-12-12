@@ -10,6 +10,7 @@
  */
 import { join } from "@std/path";
 import { parse as yamlParse } from "@std/yaml";
+import { z } from "zod";
 import { PlanAdapter, PlanValidationError, PlanWriter } from "@exaix/core/planning";
 import type { IAgentExecutionResult, IRequestMetadata } from "@exaix/core/planning";
 import { createOutputValidator } from "@exaix/tool-runtime";
@@ -43,6 +44,9 @@ const PRIORITY_NORMAL = "normal";
 const PRIORITY_VALUES = ["low", "normal", "high", "critical"];
 
 type TYamlMap = Readonly<Record<string, JSONValue>>;
+
+const YAML_MAP = z.record(z.string(), z.unknown());
+const YAML_STRING = z.string();
 type TFixtureValue = Record<string, JSONValue>;
 
 interface ISplitFile {
@@ -120,7 +124,7 @@ function serializeFrontmatter(frontmatter: Readonly<Record<string, string | bool
   const lines = ["---"];
   for (const [key, rawValue] of Object.entries(frontmatter)) {
     const value = String(rawValue);
-    const needsQuotes = typeof rawValue === "string" && (value.includes(":") || UUID_PATTERN.test(value));
+    const needsQuotes = YAML_STRING.safeParse(rawValue).success && (value.includes(":") || UUID_PATTERN.test(value));
     lines.push(needsQuotes ? `${key}: "${value}"` : `${key}: ${value}`);
   }
   lines.push("---");
@@ -149,14 +153,13 @@ function formatRequestFile(input: IFormatInput): { filename: string; content: st
 }
 
 function parseYamlMap(text: string): TYamlMap | null {
-  let parsed: JSONValue;
   try {
-    parsed = yamlParse(text) as JSONValue;
+    const parsed = YAML_MAP.safeParse(yamlParse(text));
+    // SAFETY: YAML parses to JSON-compatible values, and the record must be a mapping, as the frozen reference requires.
+    return parsed.success ? parsed.data as TYamlMap : null;
   } catch {
     return null;
   }
-  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return null;
-  return parsed;
 }
 
 /** Mirrors the frozen splitFileFrontmatter. */
@@ -182,15 +185,17 @@ function mergeFileFrontmatter(frontmatter: TYamlMap, options: IMergeOptions): IM
     target_branch: options.target_branch ?? stringValue(frontmatter, "target_branch"),
     model: options.model ?? stringValue(frontmatter, "model"),
     subject: options.subject ?? stringValue(frontmatter, "subject"),
+    // SAFETY: the frozen reference passes the raw YAML values through the same cast, and normalizeFrontmatterList stringifies each list entry.
     skills: options.skills ?? normalizeFrontmatterList(frontmatter.skills as string | string[] | undefined),
+    // SAFETY: as for skills above.
     tags: options.tags ?? normalizeFrontmatterList(frontmatter.tags as string | string[] | undefined),
     flow,
   };
 }
 
 function stringValue(value: TYamlMap, key: string): string | undefined {
-  const field = value[key];
-  return typeof field === "string" ? field : undefined;
+  const field = YAML_STRING.safeParse(value[key]);
+  return field.success ? field.data : undefined;
 }
 
 function subjectCases(): IReferenceFile {
@@ -415,6 +420,7 @@ async function skillCases(): Promise<IReferenceFile> {
       contextBudgetChars: () => undefined,
       journal: { record: (_action: string, _target: string, payload: ISkillJournalRow) => journal.push(payload) },
     };
+    // SAFETY: the stub implements every member that matchAndApplySkills reads.
     const skills = new AgentRunnerSkills(deps as never);
     return { skills, journal };
   };
@@ -427,6 +433,7 @@ async function skillCases(): Promise<IReferenceFile> {
     const { skills, journal } = make(item.matched);
     const blueprint = { systemPrompt: "prompt", defaultSkills: item.defaults };
     const request: IParsedRequest = { userPrompt: "task", context: {}, skills: item.pinned };
+    // SAFETY: matchAndApplySkills reads only systemPrompt and defaultSkills from the blueprint.
     await skills.matchAndApplySkills(blueprint as never, request, "coder");
     const row = journal.find((entry) => Array.isArray(entry.skill_ids));
     rows.push({ ...item, expected: row && Array.isArray(row.skill_ids) ? row.skill_ids.map(String) : [] });

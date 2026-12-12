@@ -199,6 +199,7 @@ function schemaCases(): ISchemaCase[] {
 
 function accepts(yaml: string): boolean {
   try {
+    // SAFETY: YAML parses to JSON-compatible values, and the check rejects any shape it does not accept.
     ensureScenarioUsesFixtureOnly(parseYaml(yaml) as JSONValue);
     return true;
   } catch {
@@ -268,6 +269,7 @@ async function selectedCase(snapshot: string, entry: IScenarioCatalogEntry): Pro
   const scenarioPath = join(FRAMEWORK, entry.scenario_path);
   const fixturePath = join(FRAMEWORK, entry.request_fixture);
   const cells = activeCells(entry);
+  // SAFETY: activeCells copies the string config of each catalog cell into every cell it returns.
   const configs = [...new Set(cells.map((cell) => (cell as { config: string }).config))].sort();
   return {
     id: entry.id,
@@ -322,6 +324,7 @@ const JOURNAL = [
 const FILES = { "Workspace/Plans/req_plan.md": PLAN, "data.json": DATA, "journal.jsonl": JOURNAL };
 
 function criterionCase(id: string, step: string, exitCode = 0, stdout = ""): ICriterionCase {
+  // SAFETY: every step literal in this file is a YAML mapping.
   return { id, step: parseYaml(step) as Record<string, JSONValue>, files: FILES, exit_code: exitCode, stdout };
 }
 
@@ -578,6 +581,7 @@ function result(
   weight?: Opt<number, Reason.OptionalInput>,
   security = false,
 ): ICriterionResult {
+  // SAFETY: the literal sets every required field, and the optional fields are spread only when set.
   return {
     criterion_id: id,
     kind: "command-exit-code",

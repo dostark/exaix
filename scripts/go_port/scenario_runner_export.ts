@@ -104,6 +104,7 @@ function addPlanned(planned: Map<string, IPlannedFile>, file: IPlannedFile): voi
 
 /** Records a portal as staged only when a step of the selected cell names its alias. */
 function portalDispositions(recorded: IRecordedCase): { scenario_id: string; alias: string; disposition: string }[] {
+  // SAFETY: the recorded YAML passed the scenario loader when the case was recorded.
   const scenario = parseYaml(recorded.yaml) as IScenarioPortals;
   const cellSteps = new Set(recorded.active_cells[0]?.steps ?? []);
   const args = scenario.steps.filter((step) => cellSteps.has(step.id)).flatMap((step) => step.args ?? []);
