@@ -11,7 +11,7 @@
 
 import * as pathBuilders from "@exaix/shared";
 import { DEFAULT_SKILLS_MEMORY_PATH } from "@exaix/shared";
-import { assertEquals, assertExists, assertNotEquals } from "@std/assert";
+import { assertEquals, assertExists, assertNotEquals, assertNotMatch, assertStringIncludes } from "@std/assert";
 import { join } from "@std/path";
 import { SkillsService } from "@exaix/core/skills";
 import { initTestDbService, loadRepoSkillCatalog, REPO_ROOT } from "@exaix/testing";
@@ -33,6 +33,13 @@ Deno.test("[dogfood-skills] gap-analysis has pre-gap and plan-review tags", asyn
   const skill = (await loadRepoSkillCatalog()).get("gap-analysis")!.skill;
   assertEquals(skill.triggers.tags?.includes("pre-gap"), true);
   assertEquals(skill.triggers.tags?.includes("plan-review"), true);
+});
+
+Deno.test("[dogfood-skills] gap-analysis allows the findings section it must append", async () => {
+  const skill = (await loadRepoSkillCatalog()).get("gap-analysis")!.skill;
+  const text = [skill.instructions, ...(skill.constraints ?? [])].join("\n").toLowerCase();
+  assertStringIncludes(text, "gap resolution");
+  assertNotMatch(text, /do not modify any files/, "a ban on every file edit contradicts appending the findings");
 });
 
 Deno.test("[dogfood-skills] step-execution has step-execution and next-steps tags", async () => {

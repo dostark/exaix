@@ -19,5 +19,5 @@ Perform a pre-implementation gap analysis on a phase planning document. Catch am
    - Enums without per-component values.
    - Tests described in prose without concrete file names.
    - Architecture notes that reference non-existent paths.
-5. Report gaps only — do not modify any files.
-6. Append findings to the plan document under a "Gap Resolution" section.
+5. Report gaps only. Do not change the plan's steps or any source file.
+6. Append findings to the plan document under a "Gap Resolution" section. This section is the only edit.
