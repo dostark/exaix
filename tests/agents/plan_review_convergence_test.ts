@@ -21,6 +21,11 @@ for (const path of REMEDIATE_PLAN_SKILLS) {
   Deno.test(`Agent docs: ${path} traces new contracts and fixes the whole class`, async () => {
     const md = await Deno.readTextFile(path);
     assertStringIncludes(md, "**New contracts** table", "the new-contracts record is missing");
+    assertStringIncludes(
+      md,
+      "**Follow the consumers.**",
+      "a fix that changes a contract must follow its consumers across step boundaries",
+    );
     assert(
       !md.includes("❌ Fix a defect found in text the remediation did not touch"),
       "remediation must fix same-kind defects in the text it touches instead of deferring them",
