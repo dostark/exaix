@@ -107,6 +107,26 @@ Deno.test("Self-improvement loop: proposals are validated against existing guida
   );
 });
 
+Deno.test("Self-improvement loop: the retro finds systemic causes and lets the owner decide costly fixes", async () => {
+  const processMd = await Deno.readTextFile(".copilot/skills/self-improvement/SKILL.md");
+  for (
+    const [token, reason] of [
+      ["propose, then patch", "the retro must present proposals before it patches"],
+      ["proposals only", "the retro must allow a proposals-only stop"],
+      ["**DECISION**", "a costly or contested fix must wait for the owner"],
+      ["Compare R with O", "the retro must compare the readiness and outcome scores"],
+      ["Group the escaped gaps by class", "the retro must look for classes, not single glitches"],
+      ["which process step let this class through", "the retro must ask for the process cause"],
+      ["**Tooling or infrastructure defect**", "a tooling defect must route to a code change"],
+      ["patches the skill in both trees", "a phase-loop finding must patch both skill trees"],
+      ["states its measure", "a time or cost fix must record its number before and after"],
+      ["correction the owner makes during the retro", "an owner correction is a finding against this skill"],
+    ]
+  ) {
+    assertStringIncludes(processMd, token, reason);
+  }
+});
+
 Deno.test("process-guards: the review-remediation-retro guardrails stay pinned", async () => {
   const [review, remediate, retro, nextSteps, commit] = await Promise.all([
     Deno.readTextFile(".copilot/skills/review-phase-code/SKILL.md"),

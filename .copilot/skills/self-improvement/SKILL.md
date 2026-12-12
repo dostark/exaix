@@ -5,7 +5,7 @@ scope: dev
 title: "Self-Improvement Loop (#self-improvement)"
 description: "Detect instruction gaps during work, patch .copilot/ docs safely with minimal test-backed updates, and run the terminal phase-loop retrospective (self-improvement-retro) that catches and fixes problematic places in the phase development process — skills, instructions, .copilot structure"
 short_summary: "Detect instruction gaps during work and patch .copilot/ docs safely with minimal, test-backed updates; run the terminal phase-loop retro to fix skill, instruction, and .copilot structure gaps."
-version: "1.3.0"
+version: "1.4.0"
 topics: ["self-improvement", "instruction-adequacy", "retrospective", "agents", "maintenance", "rag", "process"]
 qwen_skill: self-improvement
 ---
@@ -29,10 +29,15 @@ Key points
 - Validate each proposal against the existing skill and document text before reporting it.
   A finding already covered by an instruction is an execution miss, not a proposal: mark it
   REJECTED and cite the rule instead of adding a duplicate patch.
+- The retro runs in two passes: propose, then patch. First present every finding with its
+  proposed fix. A finding marked **DECISION** waits for the owner; the second pass patches
+  the rest. When the owner asks for proposals only, stop after the first pass.
+- Any correction the owner makes during the retro is a finding against this skill. Give it
+  PATCHED, DEFERRED or REJECTED like every other finding.
 
 Canonical prompt (short):
 - Mid-task: "Before implementing changes, run an Instruction Adequacy Check against .copilot/. If instructions are insufficient, patch .copilot/ with the smallest update needed (doc/template/cross-reference), rebuild/validate artifacts, then proceed with the primary task using the improved instructions."
-- Retro (terminal, phase loop): "Run the self-improvement-retro for phase-NN: review the loop we just ran (plan → review-phase-plan → remediate-plan-gaps → next-steps → review-phase-code → remediate-code-gaps), answer the four retro questions from the session evidence, list every gap in the skills / instructions / .copilot structure it revealed, patch the smallest fix for each, add regression tests where friction recurred, rebuild/validate .copilot artifacts, and write the Retrospective into the phase doc."
+- Retro (terminal, phase loop): "Run the self-improvement-retro for phase-NN: review the loop we just ran (plan → review-phase-plan → remediate-plan-gaps → next-steps → review-phase-code → remediate-code-gaps), compare R with O and group the escaped gaps by class, answer the four retro questions from the session evidence, list every gap in the skills / instructions / tooling / .copilot structure it revealed, present the proposals and ask the owner on each DECISION finding, patch the smallest fix for each, add regression tests where friction recurred, rebuild/validate .copilot artifacts, and write the Retrospective into the phase doc."
 ```
 
 ## Instruction adequacy check
@@ -83,6 +88,22 @@ Position in the loop — this skill is the terminal step:
      rolled-back commit, CI gate failure, re-read, and "I had to figure this out" moment.
    - `git log` of the phase (commits per step) for what actually happened vs. what the
      docs predicted.
+   - The Readiness score (R) from the plan review and the Outcome score (O) from the
+     Closing Review, as the
+     [planning quality metric](../../../exaix-dev-docs/dev/Exaix_Phase_Planning_Quality_Metric.md)
+     defines them.
+
+   Find the systemic causes before you list the session friction:
+   - Compare R with O. A high R with a low O means the plan review scored parts that did not
+     predict the outcome. Name the part that over-scored, and record the pair as a
+     calibration point in the metric note.
+   - Group the escaped gaps by class (contract, failure mode, test double, documentation,
+     gate cost) and by their `Missed by` column. Two or more escapes in one class are one
+     process finding, not separate glitches.
+   - Search the Retrospectives of earlier phases for the same class. A class that recurs
+     names the process step that lets it through.
+   - Ask "which process step let this class through?" before "what went wrong in this
+     step?". Report these process findings first, then the friction from step 2.
 
 2. **Answer the four retro questions (mandatory — one honest answer each)**
    - **Q1 — Session issues**: What slowed this session — failed tool calls, blocked/
@@ -122,13 +143,29 @@ Position in the loop — this skill is the terminal step:
      `scripts/build_agents_index.ts` (restore DOCS.md after if it only differs cosmetically).
    - Recurring-friction gap (a missing instruction already caused a real failure) →
      add/extend a focused test under `tests/agents/` so the fix is enforced, not just documented.
-   - Process-level gap → note it in the phase doc's Retrospective section with a pointer
-     to the patch.
+   - **Tooling or infrastructure defect** (a slow or missing gate, a commit script that
+     cannot recover, a costly test harness) → a code change, test-first, as its own step on
+     the phase branch. Keep its Retrospective row PENDING until the change lands, then mark
+     it PATCHED with the commit.
+   - Process-level gap with no file to patch → note it in the phase doc's Retrospective
+     section, with the owner who decides it.
+   - **Which tree to patch.** A finding about the phase loop (plan, review, remediation,
+     next-steps, commit, retro) patches the skill in both trees: `.copilot/skills/` here and
+     `exaix-go/.agents/skills/` for a Go-port phase. A toolchain finding patches only the
+     tree that owns the toolchain.
+   - **A fix states its measure.** A fix that targets time, cost or an escape rate names the
+     number it should move, and its Retrospective row records the number before and after.
+   - **DECISION**: a fix that adds work to every later phase, or that has real alternatives,
+     is the owner's choice. Ask with the options and the cost of each (the
+     [brainstorm](../brainstorm/SKILL.md) skill structures this). Record the choice and its
+     date in a Decisions section of the metric note, then patch. Do not patch a DECISION
+     finding before the owner answers.
    - **Escaped gap with `Missed by: no check`** (the Post-Gap Gap Summary) → a mandatory
      patch: add the missing check to the review skill phase that owns the area. It cannot
      be DEFERRED or REJECTED.
    - Each finding gets one of: **PATCHED** (with the diff), **DEFERRED** (with reason +
-     owner), or **REJECTED** (with rationale). No finding dies silently.
+     owner), **REJECTED** (with rationale), **DECISION** (waiting for the owner) or
+     **PENDING** (a code step that has not landed). No finding dies silently.
 
 4. **Patch, rebuild, validate, then write the Retrospective**
    - Apply the smallest patch per finding (see Doc patch loop below).
@@ -269,7 +306,10 @@ Do / Don't
 - ✅ Do run the retro only at the terminal step of the phase loop, after `#remediate-code-gaps`.
 - ✅ Do validate each proposal against the existing skill and document text; an already-documented rule is an execution miss, not a proposal.
 - ✅ Do answer all four retro questions from session evidence — not from memory of "having had a fine session".
-- ✅ Do route every retro finding to PATCHED / DEFERRED / REJECTED — findings without a disposition are not findings, they are noise.
+- ✅ Do route every retro finding to PATCHED / DEFERRED / REJECTED / DECISION / PENDING — findings without a disposition are not findings, they are noise.
+- ✅ Do compare R with O and group the escaped gaps by class before you list session friction.
+- ✅ Do ask the owner before you patch a DECISION finding.
+- ✅ Do treat an owner correction during the retro as a finding against this skill.
 - ✅ Do remember `.agents`/`.claude`/`.cursor` are top-level symlinks to `.copilot` — editing `.copilot/skills/<name>/SKILL.md` already updates every mirror; verify with `stat -c %i` (or `ls -la .`) before manually copying anything.
 - ✅ Do keep general skills general — a phase/domain-specific detail (one scenario's shape,
   one test helper's exact call, one event family) belongs in the owning domain doc
@@ -281,6 +321,7 @@ Do / Don't
 - ❌ Don't rewrite a skill wholesale to fix one friction point — patch the smallest section.
 - ❌ Don't declare a retro complete on a summary alone — a retro with zero patches must say why (every finding REJECTED/DEFERRED with rationale).
 - ❌ Don't propose a new rule before proving the corpus does not already state it.
+- ❌ Don't route a tooling defect to a Retrospective note; fix it as a code step.
 - ❌ Don't regenerate `.copilot/DOCS.md` and commit wholesale cosmetic table drift — restore it from git when the only diff is formatting (keep content rows).
 - ✅ Do verify a phase doc's completion at the step level (checkboxes, per-step Status
   markers, Reachability Ledger rows) before trusting or rewriting its top-line Status
@@ -307,6 +348,15 @@ Do / Don't
   - Q1 answer: "blocked commits twice on the plan-step gate; the commit rule was hard to find."
   - Gaps: (1) next-steps buries the `→`-path staging rule; (2) review-phase-code' re-verify rule is easy to skip.
   - Patch: move each rule into its skill's Do/Don't list; add `tests/agents/` assertions that the bullets exist; append the Retrospective section to the phase doc.
+
+- **Example: Systemic finding**
+  - Evidence: the plan review scored R = 100, and the Closing Review scored O = 66.7. All six
+    plan-origin escapes were failure modes that no readiness part scored.
+  - Wrong first answer: six separate fixes, one per escape. The owner asked for general gaps.
+  - Finding: the readiness score has no failure-mode part. Marked DECISION because it adds
+    work to every later plan.
+  - Owner decision: a Falsification Matrix and a new readiness part F, written to the
+    Decisions section of the metric note with the date; both skill trees patched.
 
 - **Example: Phase-doc status hygiene audit**
   - Task: "Update status of all phases which are actually completed" (a standalone

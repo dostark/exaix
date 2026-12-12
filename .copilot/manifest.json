@@ -610,7 +610,7 @@
       "scope": "dev",
       "title": "Self-Improvement Loop (#self-improvement)",
       "short_summary": "Detect instruction gaps during work and patch .copilot/ docs safely with minimal, test-backed updates; run the terminal phase-loop retro to fix skill, instruction, and .copilot structure gaps.",
-      "version": "1.3.0",
+      "version": "1.4.0",
       "topics": [
         "self-improvement",
         "instruction-adequacy",
