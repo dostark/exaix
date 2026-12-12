@@ -87,7 +87,8 @@ async function main() {
           if (
             isAgentEvidencePath(entry.path) || entry.path.includes("/planning/") ||
             entry.path.startsWith("exaix-dev-docs/completed/") ||
-            entry.path.startsWith("exaix-dev-docs/cancelled/") || entry.path.includes("/issues/") ||
+            entry.path.startsWith("exaix-dev-docs/cancelled/") ||
+            entry.path.startsWith("exaix-dev-docs/blog/") || entry.path.includes("/issues/") ||
             entry.path.includes("/not_actual/") || entry.path.includes("/dev/") ||
             entry.path.includes("/vc/") ||
             entry.name === "MAINTENANCE.md" || entry.name === "TOOLS.md"
