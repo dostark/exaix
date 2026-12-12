@@ -1361,7 +1361,7 @@
     },
     {
       "path": "skills/plan/SKILL.md",
-      "contentHash": "9b14f0aa016a2cb41cd84ed7cc76083e61168c243600b53f746833451c323ae0",
+      "contentHash": "f7701de03b2ac8cf092198960f59beb37880b17f2de3dbc6397d5c905720e4dc",
       "kind": "instruction",
       "spans": [
         {
@@ -1414,7 +1414,7 @@
         },
         {
           "selector": "heading:1. Structure (mandatory — follow `exaix-dev-docs/planning/README.md`)",
-          "contentHash": "3cde2bb48a82408e71efaf15099b35507f7806200a7d0e537db8191266153735",
+          "contentHash": "b0447da05adf2e7c1c19cd23c28aedbba72e9adada97f760351c2740a5b1e1c8",
           "kind": "instruction",
           "mode": "descriptive",
           "reason": "guidance prose",
@@ -1454,7 +1454,7 @@
         },
         {
           "selector": "heading:D. Field specification & consumer tracing",
-          "contentHash": "6a4c396fbec353452b3e7070e964eec76e46cc5c2cf87a651233b656b0a33281",
+          "contentHash": "aa594517cc3f4c0f0b29073e061ec75bad5027a4ed6f901c2021ae6945a50cd7",
           "kind": "instruction",
           "mode": "descriptive",
           "reason": "guidance prose",
@@ -1478,7 +1478,7 @@
         },
         {
           "selector": "heading:G. Codebase grounding — pre-draft (§2G)",
-          "contentHash": "9d5e750dff40f12efa53a3d59f784c86e25639a1b5e2570de34824bf3bf67de7",
+          "contentHash": "447176443e13668162579ced57e60b111e3186a6878802c872f51bb9670546f6",
           "kind": "instruction",
           "mode": "procedural",
           "reason": "guidance prose",
@@ -1574,11 +1574,11 @@
         }
       ],
       "review": {
-        "reviewer": "Claude Code (Claude Sonnet 5.5), reviewed the user guide path change against the STE rules on 2026-11-17",
-        "reviewedHash": "9b14f0aa016a2cb41cd84ed7cc76083e61168c243600b53f746833451c323ae0",
+        "reviewer": "Claude Code (Claude Opus 5.5), reviewed the failure-mode and refusal-branch rules and the split sentences against the STE rules on 2026-12-12",
+        "reviewedHash": "f7701de03b2ac8cf092198960f59beb37880b17f2de3dbc6397d5c905720e4dc",
         "ruleContractHash": "9c1646ba672383e2973cc5377efd8890bc8047e121634a9d07a6bb7bbc390753",
         "technicalTermsHash": "121cdc4d9fbf8d8a6e0441ecff4147565ba8940267665540bbe616d52658fafa",
-        "classificationHash": "2fdc2e35948859d5b34318ad9d1cb867bf5a079f3753175117dbb85bea9c2163",
+        "classificationHash": "7fd7c4d8a5bdb73312a45deaa3963e4af08483b45e290aecec326ee78ab5b76d",
         "contextHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
         "ruleDecisions": [
           {
