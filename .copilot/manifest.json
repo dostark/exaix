@@ -186,7 +186,7 @@
       "scope": "dev",
       "title": "Pre-Gap Analysis Skill (#review-phase-plan)",
       "short_summary": "Review a phase plan against source, security, tests, reachability, and step workload; identify overloaded steps and specify bounded splits.",
-      "version": "1.13.0",
+      "version": "1.14.0",
       "topics": [
         "planning",
         "gap-analysis",

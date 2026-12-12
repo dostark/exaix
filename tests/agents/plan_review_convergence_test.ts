@@ -33,5 +33,10 @@ for (const path of REVIEW_PLAN_SKILLS) {
     const md = await Deno.readTextFile(path);
     assertStringIncludes(md, "**Review scope.**", "the review scope rule is missing");
     assertStringIncludes(md, "the remediation diff", "the re-review diff scope is missing");
+    assertStringIncludes(
+      md,
+      "**Boundary pass**",
+      "a re-review must recheck unchanged boundary text when the diff changes authority, persistence or scope",
+    );
   });
 }
