@@ -23,6 +23,7 @@ constraints:
   - Price requirements that force runtime code against a configuration-only alternative
   - Keep ordinary decisions in the plan and propose ADRs only for qualifying consequential tradeoffs
   - Produce a reviewable plan without treating planning as permission to implement or publish
+  - When revising after review, fix every instance of a finding's defect and update each consumer of a changed contract
 output_requirements:
   - Goal, scope, exclusions, current behavior, and required behavior
   - The chosen planning format and the project-specific language or tooling assumptions

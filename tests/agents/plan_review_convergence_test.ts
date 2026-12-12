@@ -2,7 +2,8 @@
  * @module PlanReviewConvergenceTest
  * @path tests/agents/plan_review_convergence_test.ts
  * @description Regression coverage for the plan review loop in both skill trees: remediation records each new
- * contract and no longer defers same-kind defects, and a re-review has a defined scope.
+ * contract and no longer defers same-kind defects, and a re-review has a defined scope. The runtime planning
+ * skill follows the consumers of a contract that a revision changes.
  */
 
 import { assert, assertStringIncludes } from "@std/assert";
@@ -11,6 +12,8 @@ const REMEDIATE_PLAN_SKILLS = [
   ".copilot/skills/remediate-plan-gaps/SKILL.md",
   "exaix-go/.agents/skills/remediate-plan-gaps/SKILL.md",
 ];
+
+const RUNTIME_PLANNING_SKILL = "Blueprints/Skills/implementation-plan/SKILL.md";
 
 const REVIEW_PLAN_SKILLS = [
   ".copilot/skills/review-phase-plan/SKILL.md",
@@ -45,3 +48,12 @@ for (const path of REVIEW_PLAN_SKILLS) {
     );
   });
 }
+
+Deno.test(`Agent docs: ${RUNTIME_PLANNING_SKILL} updates the consumers of a contract that a revision changes`, async () => {
+  const md = await Deno.readTextFile(RUNTIME_PLANNING_SKILL);
+  assertStringIncludes(
+    md,
+    "Update each consumer whose obligation the change affects.",
+    "a plan revision must follow the consumers of a changed contract",
+  );
+});

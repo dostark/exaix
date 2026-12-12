@@ -457,7 +457,7 @@
     },
     {
       "path": "Skills/implementation-plan/SKILL.md",
-      "contentHash": "c4cb3fc569570594d97728293868c9fb93edd5bcc410661cfb1e2c55616041fb",
+      "contentHash": "46554e8d1342023551f714359fc93f86cbbcd8305efdcf31555834303d30c3b7",
       "kind": "mixed",
       "spans": [
         {
@@ -517,6 +517,14 @@
           "sentenceModes": []
         },
         {
+          "selector": "heading:Revise after review",
+          "contentHash": "20d8d34d99a99e9b56686e6f157e6488fbf2d844e15215a89af488ecb560d49a",
+          "kind": "instruction",
+          "mode": "descriptive",
+          "reason": "guidance prose",
+          "sentenceModes": []
+        },
+        {
           "selector": "heading:Present and review the plan",
           "contentHash": "3ff6427ac4f401c540ea2607e090bfeb609ea3674653e1aba8adb00902958c9e",
           "kind": "instruction",
@@ -526,11 +534,11 @@
         }
       ],
       "review": {
-        "reviewer": "Codex, approved Blueprint skill proposal revision 1",
-        "reviewedHash": "c4cb3fc569570594d97728293868c9fb93edd5bcc410661cfb1e2c55616041fb",
+        "reviewer": "Claude Code (Claude Opus 5.5), reviewed the revision rules against the STE rules on 2026-12-12",
+        "reviewedHash": "46554e8d1342023551f714359fc93f86cbbcd8305efdcf31555834303d30c3b7",
         "ruleContractHash": "9c1646ba672383e2973cc5377efd8890bc8047e121634a9d07a6bb7bbc390753",
         "technicalTermsHash": "121cdc4d9fbf8d8a6e0441ecff4147565ba8940267665540bbe616d52658fafa",
-        "classificationHash": "bbdf3b2fe3e556f16654a25709a71cdbef4651758e45751ac90339dbbcafcbac",
+        "classificationHash": "df5fa53de8c8657142c2e7f366844ddbed149c669291a74609dc21b725590ccf",
         "contextHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
         "ruleDecisions": [
           {
@@ -605,7 +613,7 @@
     },
     {
       "path": "Skills/implementation-plan/exaix.yaml",
-      "contentHash": "095df05237b7bc298b6ba14cbdba5677459a65ce413474dfc709df9aef0582c4",
+      "contentHash": "b58cbbe7fc978b0264763461aa6eecf50f158d914c398a0a40e4e3020a95a2d6",
       "kind": "mixed",
       "spans": [
         {
@@ -715,6 +723,14 @@
         {
           "selector": "yaml:constraints[12]",
           "contentHash": "6bd4f7c9364b4e0118d747171a4a33901f13323184d271bc0647ff13b9499c97",
+          "kind": "instruction",
+          "mode": "descriptive",
+          "reason": "sidecar prose value",
+          "sentenceModes": []
+        },
+        {
+          "selector": "yaml:constraints[13]",
+          "contentHash": "9840f3527b5dee693f1f0a66272660f2dfe5a4ac29789753dade306459bf38d8",
           "kind": "instruction",
           "mode": "descriptive",
           "reason": "sidecar prose value",
@@ -858,11 +874,11 @@
         }
       ],
       "review": {
-        "reviewer": "Codex, approved Blueprint skill proposal revision 1",
-        "reviewedHash": "095df05237b7bc298b6ba14cbdba5677459a65ce413474dfc709df9aef0582c4",
+        "reviewer": "Claude Code (Claude Opus 5.5), reviewed the revision rules against the STE rules on 2026-12-12",
+        "reviewedHash": "b58cbbe7fc978b0264763461aa6eecf50f158d914c398a0a40e4e3020a95a2d6",
         "ruleContractHash": "9c1646ba672383e2973cc5377efd8890bc8047e121634a9d07a6bb7bbc390753",
         "technicalTermsHash": "121cdc4d9fbf8d8a6e0441ecff4147565ba8940267665540bbe616d52658fafa",
-        "classificationHash": "659e50f25d616669db0e7179268d25eae846e7d3255c459fca8d44419a0cce32",
+        "classificationHash": "08836d5919e26b0f9bf005a43ce30856825bb133b492b6a6975237ed4dc96cac",
         "contextHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
         "ruleDecisions": [
           {

@@ -89,6 +89,18 @@ Give each stage compatibility checks, rollback conditions, and actual dependency
 After contract, restoring an old caller may require restoring the compatible API first.
 Do not use this exception to postpone new-feature wiring.
 
+## Revise after review
+
+When a review finding changes the plan, fix every instance of the same defect, not only the named example.
+When a revision adds or widens a contract, trace its value back to existing code.
+A checkpoint can be the source only when its own source is traced.
+Cite one representative call read at both ends: where the producer supplies the value and where the consumer reads it.
+When a revision changes a contract, search the whole plan for it.
+Check every checkpoint, decision, test, and consumer ledger row that names it.
+Update each consumer whose obligation the change affects. Stop at a consumer whose obligation does not change.
+List each changed instance and consumer with the finding it answers.
+Do not change parts of the plan that no finding or changed contract affects.
+
 ## Present and review the plan
 
 Organize changes by behavior and dependency flow rather than an arbitrary file list.
