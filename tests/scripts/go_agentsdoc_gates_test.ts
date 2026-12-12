@@ -5,6 +5,7 @@
  * @architectural-layer Test
  */
 import { assertEquals, assertNotEquals, assertStringIncludes } from "@std/assert";
+import { walk } from "@std/fs";
 import { dirname, join } from "@std/path";
 import { withTempDir } from "@exaix/testing";
 import { checkout, copy, GO, GO_PATH, run } from "./helpers/go_checkout_fixture.ts";
@@ -15,19 +16,21 @@ function check(repo: string, parent?: string): Promise<{ code: number; text: str
   return run(repo, GO, args, { PATH: GO_PATH });
 }
 
-async function initializeParent(parent: string): Promise<void> {
-  const docs = join(parent, "exaix-dev-docs");
-  await Deno.mkdir(join(docs, "planning"), { recursive: true });
-  for (
-    const path of [
-      "Exaix_Go_Port_Strategy.md",
-      "Exaix_Software_Factory_Design.md",
-      "security/Security_Concept_Doc_13_Security_Roadmap_and_Gap_Register.md",
-    ]
-  ) {
-    const target = join(docs, "dev", path);
-    await Deno.mkdir(dirname(target), { recursive: true });
-    await Deno.writeTextFile(target, "# Design\n");
+const PARENT_LINK = /\]\((?:\.\.\/)+(exaix-dev-docs\/[^)#\s]*)/g;
+
+/** Seeds every parent document that a Markdown link of the checkout names. */
+async function initializeParent(parent: string, repo: string): Promise<void> {
+  for await (const entry of walk(repo, { exts: [".md"], skip: [/\/\.git\//] })) {
+    if (!entry.isFile) continue;
+    for (const [, path] of (await Deno.readTextFile(entry.path)).matchAll(PARENT_LINK)) {
+      const target = join(parent, path);
+      if (path.endsWith("/")) {
+        await Deno.mkdir(target, { recursive: true });
+        continue;
+      }
+      await Deno.mkdir(dirname(target), { recursive: true });
+      await Deno.writeTextFile(target, "# Design\n");
+    }
   }
 }
 
@@ -38,7 +41,7 @@ Deno.test("go-agentsdoc: both layouts pass", { ignore: checkout === undefined },
     assertEquals(standalone.code, 0, standalone.text);
     assertStringIncludes(standalone.text, "agentsdoc: ok");
     const parent = join(dir, "parent");
-    await initializeParent(parent);
+    await initializeParent(parent, repo);
     const linked = await check(repo, parent);
     assertEquals(linked.code, 0, linked.text);
     assertStringIncludes(linked.text, "agentsdoc: ok");
@@ -119,7 +122,7 @@ Deno.test("go-agentsdoc: a parent reference resolves only in parent mode", {
     const missing = await check(repo, parent);
     assertNotEquals(missing.code, 0);
     assertStringIncludes(missing.text, "external link missing from parent");
-    await initializeParent(parent);
+    await initializeParent(parent, repo);
     const resolved = await check(repo, parent);
     assertEquals(resolved.code, 0, resolved.text);
   });

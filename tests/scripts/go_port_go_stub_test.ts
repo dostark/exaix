@@ -93,14 +93,16 @@ Deno.test(
     assertStringIncludes(workflow, "GOTOOLCHAIN: local");
     assertStringIncludes(workflow, "fetch-depth: 0");
     assertStringIncludes(workflow, "make ci");
-    const checkLine = makefile.split("\n").find((line) => line.startsWith("check:")) ?? "";
+    const checkTargets = makefile.split("\n").find((line) => line.startsWith("CHECK_TARGETS :=")) ?? "";
     for (
       const target of ["check-index", "fmt", "layercheck", "vet", "tidy", "lint", "test", "build", "stub"]
-    ) assertStringIncludes(checkLine, target);
+    ) assertStringIncludes(checkTargets, target);
+    assertStringIncludes(makefile, "$(CHECK_TARGETS)");
     for (
       const command of [
         "vet ./...",
-        "test -race ./...",
+        "-race",
+        "test $$race ./...",
         "mod tidy -diff",
         "mod verify",
         "tools/lint",

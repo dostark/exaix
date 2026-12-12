@@ -27,14 +27,25 @@ function copy(dir: string): Promise<string> {
   return copyCheckout(checkout, dir);
 }
 
+/** Reads the platforms that make check builds from the BUILD_TARGETS default of the Makefile. */
+async function checkPlatforms(repo: string): Promise<string[]> {
+  const makefile = await Deno.readTextFile(join(repo, "Makefile"));
+  const line = makefile.split("\n").find((entry) => entry.startsWith("BUILD_TARGETS ?="));
+  assert(line, "the Makefile must declare a BUILD_TARGETS default");
+  return line.slice(line.indexOf("=") + 1).trim().split(/\s+/);
+}
+
 Deno.test("go-make-check: both entry points pass the clean candidate", { ignore: checkout === undefined }, async () => {
   await withTempDir(async (dir) => {
     const repo = await copy(dir);
-    for (const target of ["check", "ci"]) {
+    const stepPlatforms = await checkPlatforms(repo);
+    for (const [target, platforms] of [["check", stepPlatforms], ["ci", TARGETS]] as const) {
       const result = await make(repo, target);
       assertEquals(result.code, 0, result.text);
       assertStringIncludes(result.text, "edition stub ok");
-      for (const platform of TARGETS) assertStringIncludes(result.text, `build ${platform}`);
+      for (const platform of TARGETS) {
+        assertEquals(result.text.includes(`build ${platform}`), platforms.includes(platform), `${target}: ${platform}`);
+      }
     }
   });
 });
@@ -68,20 +79,24 @@ Deno.test("go-make-vet: an unused import fails the vet gate", { ignore: checkout
   });
 });
 
-Deno.test("go-make-race: the host race test detects a seeded race", { ignore: checkout === undefined }, async () => {
-  await withTempDir(async (dir) => {
-    const repo = await copy(dir);
-    const packageDir = join(repo, "race_seed");
-    await Deno.mkdir(packageDir);
-    await Deno.writeTextFile(
-      join(packageDir, "race_test.go"),
-      'package race_seed\n\nimport "testing"\n\nfunc TestRace(t *testing.T) {\n\tvalue := 0\n\tdone := make(chan struct{})\n\tgo func() { value++; close(done) }()\n\tvalue++\n\t<-done\n}\n',
-    );
-    const result = await make(repo, "test");
-    assertNotEquals(result.code, 0);
-    assertStringIncludes(result.text, "DATA RACE");
-  });
-});
+Deno.test(
+  "go-make-race: RACE=1 makes the host test detect a seeded race",
+  { ignore: checkout === undefined },
+  async () => {
+    await withTempDir(async (dir) => {
+      const repo = await copy(dir);
+      const packageDir = join(repo, "race_seed");
+      await Deno.mkdir(packageDir);
+      await Deno.writeTextFile(
+        join(packageDir, "race_test.go"),
+        'package race_seed\n\nimport "testing"\n\nfunc TestRace(t *testing.T) {\n\tvalue := 0\n\tdone := make(chan struct{})\n\tgo func() { value++; close(done) }()\n\tvalue++\n\t<-done\n}\n',
+      );
+      const result = await make(repo, "test", { RACE: "1" });
+      assertNotEquals(result.code, 0);
+      assertStringIncludes(result.text, "DATA RACE");
+    });
+  },
+);
 
 Deno.test(
   "go-make-tidy: an untidy module fails without changing module bytes",

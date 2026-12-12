@@ -48,11 +48,12 @@ describe(".copilot/skills/remediate-code-gaps/SKILL.md — commit friction guida
     );
   });
 
-  it("documents the parent-only commit-message-rejection recovery (submodule already valid)", async () => {
+  it("sends a parent rejection after the submodule commit to the --abort rollback", async () => {
     const content = (await Deno.readTextFile(".copilot/skills/remediate-code-gaps/SKILL.md")).replace(/\s+/g, " ");
     assert(
-      content.includes("do NOT roll back the submodule") || content.includes("already valid"),
-      "SKILL.md should distinguish the parent-only-rejection recovery from the submodule-rollback recovery",
+      content.includes("commit_plan_step.ts --abort") &&
+        content.includes("Do not amend or commit the parent by hand"),
+      "SKILL.md should send a parent-only rejection to --abort instead of a hand parent commit",
     );
   });
 
