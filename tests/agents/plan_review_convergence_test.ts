@@ -1,0 +1,37 @@
+/**
+ * @module PlanReviewConvergenceTest
+ * @path tests/agents/plan_review_convergence_test.ts
+ * @description Regression coverage for the plan review loop in both skill trees: remediation records each new
+ * contract and no longer defers same-kind defects, and a re-review has a defined scope.
+ */
+
+import { assert, assertStringIncludes } from "@std/assert";
+
+const REMEDIATE_PLAN_SKILLS = [
+  ".copilot/skills/remediate-plan-gaps/SKILL.md",
+  "exaix-go/.agents/skills/remediate-plan-gaps/SKILL.md",
+];
+
+const REVIEW_PLAN_SKILLS = [
+  ".copilot/skills/review-phase-plan/SKILL.md",
+  "exaix-go/.agents/skills/review-phase-plan/SKILL.md",
+];
+
+for (const path of REMEDIATE_PLAN_SKILLS) {
+  Deno.test(`Agent docs: ${path} traces new contracts and fixes the whole class`, async () => {
+    const md = await Deno.readTextFile(path);
+    assertStringIncludes(md, "**New contracts** table", "the new-contracts record is missing");
+    assert(
+      !md.includes("❌ Fix a defect found in text the remediation did not touch"),
+      "remediation must fix same-kind defects in the text it touches instead of deferring them",
+    );
+  });
+}
+
+for (const path of REVIEW_PLAN_SKILLS) {
+  Deno.test(`Agent docs: ${path} scopes a re-review to the remediation diff`, async () => {
+    const md = await Deno.readTextFile(path);
+    assertStringIncludes(md, "**Review scope.**", "the review scope rule is missing");
+    assertStringIncludes(md, "the remediation diff", "the re-review diff scope is missing");
+  });
+}

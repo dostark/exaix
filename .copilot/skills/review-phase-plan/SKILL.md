@@ -10,7 +10,7 @@ scope: dev
 title: "Pre-Gap Analysis Skill (#review-phase-plan)"
 description: Pre-implementation gap analysis of a phase planning document — finds ambiguities, missing contracts, and security risks before coding starts
 short_summary: "Review a phase plan against source, security, tests, reachability, and step workload; identify overloaded steps and specify bounded splits."
-version: "1.12.0"
+version: "1.13.0"
 topics: [
   "planning",
   "gap-analysis",
@@ -68,10 +68,15 @@ Key points
 - A blocker cites the exact requirement and plan evidence; a preference without a violated
   requirement is a suggestion.
 - Reviewing > ~20 files: batches of 5–10.
-- **Trivial gaps (typos, wrong paths, formatting, clarifying sentences) are fixed
-  IN-PLACE — no gap entry.** Only non-trivial gaps (underspecified algorithms, missing
-  tests, security, architecture, missing wiring, design decisions) get full entries.
-  Append an "In-Place Fixes" subsection afterward.
+- **Trivial gaps (typos, wrong paths, formatting, clarifying sentences) and mechanical
+  contract fixes are fixed IN-PLACE — no gap entry.** A mechanical contract fix adds a missing
+  field, enum value or parameter whose name, type and producer the plan already fixes; trace
+  it to existing code first. Only non-trivial gaps (underspecified algorithms, missing tests,
+  security, architecture, missing wiring, design decisions) get full entries. Append an
+  "In-Place Fixes" subsection afterward.
+- **A first review reads every step; a re-review reads the remediation diff** (Review
+  scope). The rule version of the first review applies to the whole review cycle.
+- Collect every gap that needs an owner decision in one `### Owner Decisions` list.
 - Bump the document version after writing gaps in.
 
 Canonical prompt (short):
@@ -155,7 +160,10 @@ Do / Don't
 - ❌ Assume tests cover a path the planned tests don't name.
 - ❌ Accept hardcoded thresholds/timeouts — named constants.
 - ❌ Skip event payload typing.
-- ❌ Register trivial gaps as full entries — fix in-place, note in "In-Place Fixes".
+- ❌ Register trivial gaps or mechanical contract fixes as full entries — fix in-place, note
+  in "In-Place Fixes".
+- ❌ Reread the whole plan in a re-review, or apply a check that was added after the first
+  review of the cycle.
 - ❌ Accept an edition-tier claim from the capability map alone — `isCapabilityEligible`
   proves the tier ranks, never that the artifact has a runtime to run in.
 - ❌ Trust a green `deno check` as proof the tree is complete — Deno SKIPS unresolvable
@@ -193,6 +201,29 @@ as its own agent with the plan, its checklist and the repository.
 1. Failure modes: Phase 2E.
 1. Security: Phase 6.
 1. Then Phases 2, 2D, 4, 4A, 5 and 7, the Phase 9 classification and the Phase 9A score.
+
+**Review scope.** Read the earlier Pre-Gap sections and remediation records first.
+
+- **First review**: the plan has no earlier Pre-Gap section, or its design changed after the
+  last one. Run every pass on every step. Write a `### Review Coverage` table into the review:
+  one row per step, one column per pass, and in each cell the seams and call paths you traced.
+  Score only when every cell is filled. When the session can start subagents, run the passes
+  in parallel.
+- **Re-review**: the plan status is `RE_REVIEW_REQUIRED`. Verify each Resolution in the text
+  (Phase 10 verification rules). Then run every pass on the remediation diff
+  (`git -C exaix-dev-docs diff <commit of the last review> -- <plan>`) and on every symbol,
+  carrier and step that the diff adds or changes. Trace each producer in the remediation's
+  New contracts table to existing code. Read each step that the record lists as new in full,
+  as in a first review. Do not reread the unchanged text in full.
+- A gap that you find in unchanged text during a re-review is a miss of an earlier review.
+  Register it with its real severity and add `Missed by: <pass and phase>` to its Finding, so
+  that the retro patches the check that missed it.
+
+**Rule version.** The first review of a cycle writes the version and commit of this skill in
+its evidence line: `Rules: review-phase-plan <version> at <commit>`. Later reviews of the same
+plan apply that version; read it with `git show <commit>:.copilot/skills/review-phase-plan/SKILL.md`.
+A check that was added later applies from the next phase. When the owner asks to apply it
+now, run it once as its own pass and register all of its gaps in that round.
 
 ### Phase 1 — Ingest
 
@@ -507,6 +538,10 @@ blocks `✅ READY TO IMPLEMENT`. A Resolution deferring the decision to implemen
 `⏳ DEFERRED-TO-IMPLEMENTATION`, verdict stays `⚠️ GAPS FOUND` until the decision is made in
 text (or the severity is down-weighted with a reason).
 
+**Owner decisions.** List every gap whose Resolution needs an owner decision (scope, a
+requirement and its cost) in one `### Owner Decisions` list in the review, each with its
+options and their cost. #remediate-plan-gaps asks them in one batch.
+
 Build the gap summary table before detailed entries.
 
 ### Phase 9A — Readiness Score
@@ -543,8 +578,10 @@ count again.
 1. `R ≥ 80`.
 1. Each part reaches 70 % of its maximum: `S ≥ 14`, `T ≥ 14`, `G ≥ 14`, `F ≥ 11`, `V ≥ 18`.
 
-Otherwise the verdict is `⚠️ GAPS FOUND`. For each part below its floor, register one 🟡 gap
-that names the sub-metrics to raise, lowest first.
+Otherwise the verdict is `⚠️ GAPS FOUND`. Register floor gaps only when rule 1 holds: no 🔴,
+🔒 or 🟡 gap is open. While one is open, a part below its floor rises when the gap closes, so
+name the part in the Below floor column only. A floor gap is one 🟡 gap per part below its
+floor that names the sub-metrics to raise, lowest first. It is not counted in `Σ w`.
 
 **Record.** Keep one `## Planning Quality` section directly after `## Success Metrics`.
 Append one row for each review. Do not change earlier rows. The first-round density is
@@ -564,12 +601,15 @@ A plan whose table predates the F part adds the column and writes `—` in its e
 
 ### Phase 10 — Apply In-Place Fixes and Write Gaps
 
-1. Fix trivial gaps in-place first; list them under `### In-Place Fixes`:
+1. Fix trivial gaps and mechanical contract fixes in-place first; list them under
+   `### In-Place Fixes`. A mechanical contract fix names the existing producer that you
+   traced. A fix that needs a choice (which type, which producer, which default) is a gap.
 
    ```text
    ### In-Place Fixes
    - Corrected test directory path to match existing convention.
    - Fixed field name on `IReviewMetadata` for type clarity.
+   - Added the `traceId` field that Step 4 reads to `IReviewMetadata`; producer `<file:symbol>`.
    - Inline clarifying sentences added to Architecture Notes.
    ```
 
@@ -599,6 +639,10 @@ A plan whose table predates the F part adds the column and writes `—` in its e
 **Resolution:** <what must be added to the plan>
 
 ---
+
+### Owner Decisions
+
+1. [GAP-N] <question> — options: (a) <option and cost>; (b) <option and cost>
 
 ### Pre-Implementation Actions (ordered by severity)
 
@@ -633,6 +677,9 @@ edits = not closed.
 ## Output format
 
 1. Chat summary: gaps by severity, in-place fixes, implementable verdict.
+1. Review scope: the Review Coverage table (first review) or the diff that was reviewed
+   (re-review), and the rule version.
+1. Owner Decisions list.
 1. Readiness scorecard: `R`, the five parts with their counts, the decision rule result and
    each part below its floor.
 1. Gap summary table.

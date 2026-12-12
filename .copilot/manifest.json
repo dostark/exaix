@@ -186,7 +186,7 @@
       "scope": "dev",
       "title": "Pre-Gap Analysis Skill (#review-phase-plan)",
       "short_summary": "Review a phase plan against source, security, tests, reachability, and step workload; identify overloaded steps and specify bounded splits.",
-      "version": "1.12.0",
+      "version": "1.13.0",
       "topics": [
         "planning",
         "gap-analysis",
@@ -446,7 +446,7 @@
       "scope": "dev",
       "title": "Remediate Plan Gaps Skill (#remediate-plan-gaps)",
       "short_summary": "Edits phase planning documents to close gaps identified by review-phase-plan, then re-runs tests and bumps the document version.",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "topics": [
         "planning",
         "gap-analysis",

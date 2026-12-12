@@ -11,7 +11,7 @@ scope: dev
 title: "Remediate Plan Gaps Skill (#remediate-plan-gaps)"
 description: Consumes review-phase-plan gap findings and edits plan step definitions to close each gap — re-runs tests and bumps version
 short_summary: "Edits phase planning documents to close gaps identified by review-phase-plan, then re-runs tests and bumps the document version."
-version: "1.2.0"
+version: "1.3.0"
 topics: ["planning", "gap-analysis", "remediation", "tdd", "documentation"]
 qwen_skill: remediate-plan-gaps
 ---
@@ -20,7 +20,10 @@ Key points
 
 - Consume the plan's Pre-Gap Analysis section; close every non-trivial gap by editing the
   step definitions (Actions, Architecture Notes, Planned Tests, Success Criteria).
-- Close only gaps the analysis explicitly opened. No new analysis or scope creep.
+- Close the gaps that the analysis opened. **Close the whole class**: fix every instance of a
+  gap's defect in the steps and contracts you touch, not only the named example. No new scope:
+  a new step, capability or decision needs a gap or an owner decision.
+- Ask every owner question of the round in one batch before you edit.
 - Per gap: read the step text, then edit it to satisfy the gap's Resolution. Clarify an
   imprecise resolution, but stay in the gap's scope.
 - After remediation: re-run the planned tests (they must still pass or be updated), bump
@@ -31,9 +34,12 @@ Key points
   config value the text relies on, and Falsification Matrix rows for each new outcome. Record
   one evidence line per closed gap. A claim you did not trace stays `⛔ UNVERIFIED`, and its
   gap stays open.
-- A step added for new scope (an owner decision, not a narrow fix) is plan authoring: it
-  follows the [plan](../plan/SKILL.md) tracing rules, and the remediation record lists it as
-  not yet reviewed.
+- Trace every new or widened contract back to code that exists, not one step back, and record
+  it in the **New contracts** table. The next review traces one step further than you did.
+- A step added for new scope (an owner decision, not a narrow fix) is plan authoring: write it
+  in full plan form under the [plan](../plan/SKILL.md) rules, run the review passes of
+  #review-phase-plan on it before you finalize, and list it in the record as new so that the
+  re-review reads it in full.
 - Status follows the gaps, but only #review-phase-plan sets READY, because only it computes
   the score. Every gap closed: `status: RE_REVIEW_REQUIRED` and Status line "🔁 Remediated —
   re-review required". Any gap still open: `status: GAP_REMEDIATION_IN_PROGRESS` and "🚧 Gap
@@ -62,12 +68,14 @@ Do / Don't
 - ✅ Self-verify every added or changed claim against the code before finalizing (Phase 2A).
 - ❌ Set `READY_FOR_IMPLEMENTATION` or a ✅ READY verdict. Only #review-phase-plan sets them,
   after it scores the plan.
-- ❌ Fix a defect found in text the remediation did not touch. Report it as a candidate for
-  the next review.
+- ✅ Fix another instance of a gap's defect, or a mechanical contract fix, in the steps and
+  contracts you touch, and list it in the record.
+- ❌ Fix a defect elsewhere in the plan, or one that needs a new decision. Report it as a
+  candidate for the next review.
 - ❌ Leave "Gap Remediation In Progress" on a plan whose gaps are all closed.
 - ✅ Add a documentation update step (§3D) if interfaces or schemas changed.
-- ❌ Add new analysis or gaps — only close existing ones.
-- ❌ Change steps with no open gaps.
+- ❌ Add new gaps or new scope. Close the existing gaps and the other instances of their defects.
+- ❌ Change a step that has no open gap and no other instance of a gap's defect.
 - ❌ Edit code files — only the planning document.
 
 Related: #review-phase-plan (produces the gaps); #next-steps; #commit;
@@ -92,6 +100,9 @@ Close every gap in the plan's Pre-Gap Analysis by editing its step definitions.
 1. Read the document in full — version, status, every step, the Pre-Gap Analysis.
 1. Read each gap entry (Finding, Impact, Resolution).
 1. Identify which steps each gap affects.
+1. Ask every owner question of this round in one batch before you edit: the review's
+   `### Owner Decisions` list and each other Resolution that needs a choice. Do not ask again
+   in the middle of the remediation unless self-verification finds a new question.
 
 ### Phase 2 — Remediate
 
@@ -101,7 +112,14 @@ Severity order; per gap:
 1. Apply the Resolution to the step's Actions, Architecture Notes, Planned Tests, or
    Success Criteria.
 1. Ambiguous Resolution? Clarify from the Finding, stay in scope.
-1. Do NOT change a step with no open gap.
+1. **Close the whole class.** A gap names an example: one missing field, one omitted
+   behavior, one unbounded input. Find every instance of the same defect in the same step,
+   contract, table or inventory, fix each one, and list it under the gap in the record. Do NOT
+   change a step that has no open gap and no other instance of the defect.
+
+A new step goes after the last step. Write it in full plan form: Goal, Dependencies, Actions,
+Architecture Notes, Planned Tests, Success Criteria, step-manifest, Falsification Matrix rows
+and Reachability Ledger rows.
 
 ### Phase 2A — Self-verify the changed text
 
@@ -114,7 +132,9 @@ introduces, so check each claim before you finalize.
    [review-phase-plan](../review-phase-plan/SKILL.md):
    - Symbol and signature (review Phase 2A): grep the symbol and read its signature and
      fields. A seam that the text passes new data through must already carry that data, or
-     the text must say how the seam is widened.
+     the text must say how the seam is widened. A widening is a new claim: trace where its
+     value comes from, then where that value comes from. Stop only at existing code, or at a
+     step of this plan whose own producer you traced.
    - Call path (review Phase 2B): trace from the entry point to the named call site, and read
      the callee's refusal and limit branches. Name the carrier of every value that crosses a
      component, a process or a restart.
@@ -123,11 +143,22 @@ introduces, so check each claim before you finalize.
    - Scripts and tools: read the inputs of every script or tool the text names, not only its
      usage line.
    - Failure modes (review Phase 2E): add Falsification Matrix rows for each new outcome.
+1. Record every new or widened symbol, field, parameter, carrier and step in a **New
+   contracts** table in the remediation record: `| Contract | Producer | Consumer | Evidence |`.
+   The producer is existing code (`file:Symbol`) or a traced step of this plan. A row without
+   one is `⛔ UNVERIFIED`, and its gap stays open.
+1. A new step (a split or an owner decision): run the review passes of
+   [review-phase-plan](../review-phase-plan/SKILL.md) on it (integration trace, failure modes,
+   security) before you finalize, and close what they find.
 1. Record the evidence in the remediation record: one line per gap with the claim, the grep or
    file read, and the result.
 1. A claim you could not verify is `⛔ UNVERIFIED`, and its gap stays open.
-1. A defect in text that the remediation did not touch is not fixed silently. List it in the
-   output as a candidate for the next review.
+1. A defect that self-verification finds:
+   - The same kind as a gap of this round, or a mechanical contract fix (a missing field, enum
+     value or parameter whose content the plan already fixes), in a step or contract you
+     touch: fix it and list it in the record.
+   - Anywhere else, or when it needs a new decision: do not fix it. List it in the output as
+     a candidate for the next review.
 
 ### Phase 3 — Validate
 
@@ -165,6 +196,7 @@ Use `#commit`. Type: `fix`. Fields: `what:`, `rationale:`, `tests:`, `who:`, `im
 1. Gaps closed (count by severity).
 1. Steps edited, and what changed in each.
 1. Confirmation that planned tests pass.
-1. Self-verification evidence, one line per gap, and the candidates found in untouched text.
+1. Self-verification evidence, one line per gap, the New contracts table, the other instances
+   fixed, and the candidates for the next review.
 1. Version bump and Status update (re-review required, or the open gaps that keep it in remediation).
 1. Commit payload.
