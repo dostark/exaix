@@ -25,7 +25,7 @@
   "sources": [
     {
       "path": "Skills/requirements-analysis/SKILL.md",
-      "contentHash": "54c953ac7482b3dc9c5ff873f36e6b515eec749bb5010e717ee97d847e389585",
+      "contentHash": "55f7f5e86adcd37cd6e9eee5848a7e29d6e8e4ce058e1e21d5618a93900f76b9",
       "kind": "mixed",
       "spans": [
         {
@@ -46,7 +46,7 @@
         },
         {
           "selector": "heading:Specify before building",
-          "contentHash": "6dcacecc761afe4b9342d1c19f736ab7dd92a3c7b8c2127763b6e3868669f95d",
+          "contentHash": "bb98bf8a1f34b89717e633a433eb9ea90b516068f85c5911163bc1142d228f0a",
           "kind": "instruction",
           "mode": "descriptive",
           "reason": "guidance prose",
@@ -70,7 +70,7 @@
         },
         {
           "selector": "heading:Write the Specification",
-          "contentHash": "2f37b5739c35df5f93966db7247f97b76ebff2dd2780085981c46ed9a4ebc844",
+          "contentHash": "4e0a1f7701f7792c74be0566fea09513a9e45177b1a5049f63290150478d5687",
           "kind": "instruction",
           "mode": "descriptive",
           "reason": "guidance prose",
@@ -118,11 +118,11 @@
         }
       ],
       "review": {
-        "reviewer": "Claude Code (Claude Opus 5.5), reviewed the Specification sections and the EARS criteria guidance against the STE rules on 2026-12-13",
-        "reviewedHash": "54c953ac7482b3dc9c5ff873f36e6b515eec749bb5010e717ee97d847e389585",
+        "reviewer": "Claude Code (Claude Opus 5.5), reviewed the request-context grounding and the runtime identity paragraph against the STE rules on 2026-12-13",
+        "reviewedHash": "55f7f5e86adcd37cd6e9eee5848a7e29d6e8e4ce058e1e21d5618a93900f76b9",
         "ruleContractHash": "9c1646ba672383e2973cc5377efd8890bc8047e121634a9d07a6bb7bbc390753",
         "technicalTermsHash": "121cdc4d9fbf8d8a6e0441ecff4147565ba8940267665540bbe616d52658fafa",
-        "classificationHash": "dd4fe62e819ccf37463ed102cee6a05c8e5cfd54ed709acd6fd2d9bbb334f666",
+        "classificationHash": "288157abe233917a0fe86cca007d332ae7cdc217d35da325a53dc3cc96d4b2d5",
         "contextHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
         "ruleDecisions": [
           {

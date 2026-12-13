@@ -18,8 +18,9 @@ description: "Framework for translating business needs into a Specification with
 - Write the specification before any implementation starts. It is the contract for the work.
 - State acceptance criteria that a later review can use as its rubric. Judge the result
   against the specification, not against general quality.
-- Ground the specification in the real codebase. Name the architecture layer, conventions,
-  and existing patterns that the change must follow.
+- Ground the specification in the context that the request supplies. Use the project terms,
+  the accepted decisions, and the conventions of the area that changes. Name that area in
+  words. Do not name a symbol, a file, or a test.
 - When a requirement changes or proves infeasible, revise the specification first. Then
   continue the work. Mark dependent criteria stale until they are revised.
 
@@ -94,11 +95,14 @@ Write these sections in this order:
 1. Phases: ID, title, dependencies, criteria IDs, and a size estimate.
 1. Open questions.
 
+Do not invent a Specification ID, a request ID, or the digest of an earlier revision. When the
+runtime stores the Specification as a record, the runtime sets them.
+
 Split the work into phases only when one phase is too large to review and verify. Give each
 phase a size estimate of S, M, or L with a short reason.
 
-A changed Specification is a new revision. It names the revision it replaces and keeps the
-criteria IDs. A plan written from an older revision is stale.
+A changed Specification is a new revision. It keeps the criteria IDs. The runtime records the
+revision that it replaces. A plan written from an older revision is stale.
 
 ## Acceptance Criteria (EARS)
 
