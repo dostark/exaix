@@ -1409,7 +1409,7 @@
     },
     {
       "path": "skills/plan/SKILL.md",
-      "contentHash": "f7701de03b2ac8cf092198960f59beb37880b17f2de3dbc6397d5c905720e4dc",
+      "contentHash": "6c6c92e4e0ec67dfac207b21ebbc150d34a43ba4b2cbc505000412b4b0022b5c",
       "kind": "instruction",
       "spans": [
         {
@@ -1430,7 +1430,7 @@
         },
         {
           "selector": "fence:1",
-          "contentHash": "a851dfc2e627da3d4fb5505f439313ab095da43b5a254c78114ec87aa09f10b9",
+          "contentHash": "72652657266fec28871dfbe9c9b0eec5794b4b4148cc4cbef209e1daa927a30f",
           "kind": "literal",
           "mode": "descriptive",
           "reason": "fenced code or example: preserved, not counted",
@@ -1454,7 +1454,7 @@
         },
         {
           "selector": "heading:0. Resolve decisions before drafting",
-          "contentHash": "6c32b073ef350ccb71a529078837401d927f0aeca238d9bc81054c9e97d9292b",
+          "contentHash": "f719c9e7b33b9332d3fa6fca71eb97f7d0d1bb562b42913ddb962bbc7363aa3a",
           "kind": "instruction",
           "mode": "descriptive",
           "reason": "guidance prose",
@@ -1622,11 +1622,11 @@
         }
       ],
       "review": {
-        "reviewer": "Claude Code (Claude Opus 5.5), reviewed the failure-mode and refusal-branch rules and the split sentences against the STE rules on 2026-12-12",
-        "reviewedHash": "f7701de03b2ac8cf092198960f59beb37880b17f2de3dbc6397d5c905720e4dc",
+        "reviewer": "Claude Code (Claude Opus 5.5), reviewed the Specification input paragraph and the workflow chain against the STE rules on 2026-12-13",
+        "reviewedHash": "6c6c92e4e0ec67dfac207b21ebbc150d34a43ba4b2cbc505000412b4b0022b5c",
         "ruleContractHash": "9c1646ba672383e2973cc5377efd8890bc8047e121634a9d07a6bb7bbc390753",
         "technicalTermsHash": "121cdc4d9fbf8d8a6e0441ecff4147565ba8940267665540bbe616d52658fafa",
-        "classificationHash": "7fd7c4d8a5bdb73312a45deaa3963e4af08483b45e290aecec326ee78ab5b76d",
+        "classificationHash": "692e0825d60ad7ddd40736bac80ac773dff525ed99a89dc08a7f72a4804fb7f3",
         "contextHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
         "ruleDecisions": [
           {
@@ -1677,7 +1677,7 @@
           {
             "ruleId": "EXAIX-02",
             "outcome": "pass",
-            "reason": "The guide covers phase planning, retained safety gates, material decisions, and the bounded migration exception."
+            "reason": "The guide covers phase planning, Specification input, retained safety gates, material decisions, and the bounded migration exception."
           },
           {
             "ruleId": "EXAIX-03",

@@ -351,7 +351,7 @@
       "scope": "dev",
       "title": "Plan Skill (#plan)",
       "short_summary": "Draft grounded Exaix phase plans with balanced, testable steps, explicit acceptance criteria, production reachability, and dogfood manifests.",
-      "version": "1.13.0",
+      "version": "1.14.0",
       "topics": [
         "planning",
         "architecture",
