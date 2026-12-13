@@ -81,7 +81,19 @@ written before the phases that implement it. It has no steps. It names no symbol
 signature, line number, or test name. The implementation plan names code when its phase
 starts.
 
-Write these sections in this order:
+Start the Specification with a header of four lines:
+
+- Specification ID: the ID that the request gives, or `unassigned`.
+- Revision: 1 for a new Specification. For a change, the earlier revision plus 1.
+- Status: `proposed`. Do not mark a Specification accepted. The approval rules do that.
+- Replaces: the ID and revision of the Specification that it replaces, as the request gives
+  them, or `none`.
+
+The runtime stores the record with its ID, its digest, its status, and the digest of the
+replaced revision. The header lets a reader and the planner match the text to that
+record.
+
+Then write these sections in this order:
 
 1. Problem: who has it, and the result they need.
 1. Scope and exclusions.
@@ -116,8 +128,8 @@ Unwanted behavior: If [condition], then the [system] shall [response].
 Optional feature:  Where [feature], the [system] shall [response].
 ```
 
-Give each criterion an ID: AC-01, AC-02, and so on. Do not reuse or renumber an ID. A
-non-functional criterion names its quality, for example performance, reliability, or
+Give each criterion an ID: AC-01, AC-02, and so on. The same criterion keeps its ID in every
+revision. Never give a retired ID to another criterion. A non-functional criterion names its quality, for example performance, reliability, or
 security.
 
 ## User Story Format

@@ -9,7 +9,7 @@ scope: dev
 title: "Specification Skill (#specify)"
 description: Write a Specification, the pre-plan for one or more phases — problem, scope, decision ledger, EARS acceptance criteria with stable IDs, risks, requirement cost and a sized phase list, with no steps
 short_summary: "Turn a goal into a reviewable Specification through an evidence-first interview. It names no code and has no steps; #plan writes each phase plan from it."
-version: "1.0.0"
+version: "1.1.0"
 topics: ["specification", "requirements", "elicitation", "planning", "decisions"]
 qwen_skill: specify
 ---
@@ -30,6 +30,7 @@ Key points
    - Read the request, PHASE_REGISTRY.md, the existing Specifications and the open phase plans.
    - Read ARCHITECTURE.md, accepted decisions and the configuration that limits the goal.
    - Stop and report when an open phase or Specification already covers the goal.
+   - A change to an existing Specification is a revision, not a duplicate. See Revisions.
    - Record the source of each fact. Never ask for a fact you can read.
 
 2. Frame the problem
@@ -53,7 +54,8 @@ Key points
      - State: "While <state>, the <system> shall <response>."
      - Unwanted behavior: "If <condition>, then the <system> shall <response>."
      - Optional feature: "Where <feature>, the <system> shall <response>."
-   - Give each criterion an ID, AC-01, AC-02 and so on. Never reuse or renumber an ID.
+   - Give each criterion an ID, AC-01, AC-02 and so on. The same criterion keeps its ID in
+     every revision. Never give a retired ID to another criterion.
    - Make each criterion a pass or fail check. A criterion that no test can check is not a criterion.
    - Name the quality of a non-functional criterion, for example performance or security.
 
@@ -71,10 +73,12 @@ Key points
    - Stop when no open question can change the criteria, or each one is PENDING USER DECISION.
    - Show the Specification draft and ask for explicit confirmation.
    - After confirmation, write the file and report its path.
+   - Keep the status DRAFT while a criterion depends on a PENDING USER DECISION.
+   - Set the status ACCEPTED only when the owner accepts the revision.
 
 Specification sections (in this order)
-   1. Frontmatter: spec_id, title, status (DRAFT, ACCEPTED or SUPERSEDED), owner, created,
-      supersedes (the path of the revision it replaces, or none).
+   1. Frontmatter: spec_id, revision, title, status (DRAFT, ACCEPTED or SUPERSEDED), owner,
+      created, supersedes (the path of the revision file it replaces, or none).
    2. Problem.
    3. Scope and exclusions.
    4. Decision ledger: ID, decision, reason, source, owner. Assumptions and PENDING USER DECISION
@@ -87,8 +91,15 @@ Specification sections (in this order)
    10. Open questions.
 
 Where it lives
-   - exaix-dev-docs/planning/specifications/<kebab-slug>.md, in the private planning tree.
-   - A changed Specification is a new revision. Set supersedes, and keep the criteria IDs.
+   - exaix-dev-docs/planning/specifications/<kebab-slug>-r<N>.md, in the private planning
+     tree. N is the revision, from 1. Each revision is its own file.
+
+Revisions
+   - Do not edit an ACCEPTED revision.
+   - To change a Specification, write revision N+1 as a new file with the same spec_id. Set
+     supersedes to the path of revision N, and keep the criteria IDs.
+   - When the owner accepts revision N+1, set revision N to SUPERSEDED. Change nothing else in it.
+   - The accepted head of a spec_id is its one ACCEPTED revision. #plan pins it.
    - A phase plan that was written from an older revision is stale. #plan writes it again.
 
 Handoff
@@ -113,7 +124,7 @@ Boundaries
 
 Do / Don't
 - ✅ Read the fact before you ask the question.
-- ✅ Keep criteria IDs stable across revisions.
+- ✅ Keep each criterion's ID across revisions. Never give a retired ID to another criterion.
 - ✅ State a PENDING USER DECISION instead of a guessed answer.
 - ❌ Write steps, symbols, signatures, line numbers or test names.
 - ❌ Ask two questions at once.

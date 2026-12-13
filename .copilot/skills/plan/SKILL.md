@@ -10,7 +10,7 @@ scope: dev
 title: "Plan Skill (#plan)"
 description: Draft a new Phase Planning Document for a feature, refactor, or architectural change — follows Exaix standards for TDD, security, and traceability. Produces plans that are machine-convertible to dogfood requests (step-manifests for automated request extraction). Grounds any third-party service/provider integration in deep web research of the provider's real, current capability surface so integrations are first-class, not hacks.
 short_summary: "Draft grounded Exaix phase plans with balanced, testable steps, explicit acceptance criteria, production reachability, and dogfood manifests."
-version: "1.14.0"
+version: "1.15.0"
 topics: [
   "planning",
   "architecture",
@@ -224,10 +224,14 @@ Refine the goal into a formal planning document at `exaix-dev-docs/planning/phas
 ### 0. Resolve decisions before drafting
 
 Read the Specification for the phase first, when one exists. It lives in
-`exaix-dev-docs/planning/specifications/`, and #specify writes it. Take its scope,
-decisions and acceptance criteria IDs as settled input. Each step's Success Criteria
-name the criteria IDs that they prove. Reopen a Specification decision only with new
-evidence. Record the change in the Specification as a new revision.
+`exaix-dev-docs/planning/specifications/`, and #specify writes it. Use its accepted head:
+the one revision of its `spec_id` with status ACCEPTED. Record that file's path and
+sha256 digest in the plan. Stop and report when no revision is ACCEPTED or when two are.
+Also stop when a criterion of the phase depends on a PENDING USER DECISION. Take the head's
+scope, decisions and acceptance criteria IDs as settled input. Each step's Success
+Criteria name the criteria IDs that they prove. Reopen a Specification decision only
+with new evidence, as a new revision through #specify. A phase with no Specification is
+planned as before.
 
 Read `GLOSSARY.md`, `.copilot/docs/GLOSSARY.md`, relevant accepted decisions,
 and the user's recorded choices. Use established meanings in the plan and its

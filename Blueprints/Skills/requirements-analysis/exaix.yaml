@@ -10,7 +10,8 @@ constraints:
   - Write the specification before implementation, and state acceptance criteria that a later review can use as its rubric
   - Revise the specification before continuing the work when a requirement changes or proves infeasible
   - "Every requirement must be testable — if you cannot write a pass/fail check for it, it is not a requirement"
-  - Write each acceptance criterion as one EARS sentence with a stable ID that no revision reuses
+  - Write each acceptance criterion as one EARS sentence with a stable ID
+  - Keep the same ID for the same criterion in every revision, and never give a retired ID to another criterion
   - Name no symbol, signature, line number, test name, or implementation step in the Specification
   - Separate functional requirements from non-functional constraints explicitly
   - Identify assumptions and risks alongside every requirement
@@ -22,6 +23,7 @@ constraints:
   - Propose ADRs only for consequential tradeoffs that are hard to reverse and surprising without their rationale
   - Follow existing artifact approval rules and do not create ADRs or glossary hierarchies automatically
 output_requirements:
+  - "A header with the Specification ID or unassigned, the revision, the status proposed, and the revision it replaces"
   - "A Specification with problem, scope, decision ledger, ADR candidates, acceptance criteria, risks, requirement cost, phases, and open questions"
   - Acceptance criteria as EARS sentences with stable IDs
   - Phase list with dependencies, criteria IDs, and a size estimate
