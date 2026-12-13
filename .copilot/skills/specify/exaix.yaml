@@ -1,0 +1,46 @@
+applies_to:
+  agents:
+    - general
+triggers:
+  keywords:
+    - specify
+    - specification
+    - pre-plan
+  task_types:
+    - planning
+    - requirements
+  tags:
+    - specification
+    - requirements
+constraints:
+  - Read the repository and the planning tree before asking the user
+  - Ask one question at a time, about the open decision with the largest effect on the criteria
+  - Write every acceptance criterion as an EARS sentence with a stable ID
+  - Name no symbol, signature, line number, test name or step
+  - Give each phase depends_on, its criteria IDs and a size estimate
+  - Record PENDING USER DECISION rather than inventing an answer
+  - Write nothing before explicit confirmation
+output_requirements:
+  - Evidence with a source per fact
+  - Decision ledger of facts, decisions, assumptions and pending questions
+  - Acceptance criteria in EARS form with stable IDs and a quality
+  - Risks and requirement cost with the configuration-only alternative
+  - Phase list with depends_on, criteria IDs and a size estimate
+  - Confirmation request before the file is written
+quality_criteria:
+  - name: evidence_fidelity
+    description: Repository facts are read and cited before the user is asked
+    weight: 25
+  - name: criteria_quality
+    description: Every criterion is a testable EARS sentence with a stable ID
+    weight: 30
+  - name: plan_independence
+    description: The Specification names no code and has no steps
+    weight: 20
+  - name: interaction_discipline
+    description: One question at a time, no invented answers, no writes before confirmation
+    weight: 25
+related_skills:
+  - brainstorm
+  - plan
+  - requirements-analysis

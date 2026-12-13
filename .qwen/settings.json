@@ -29,7 +29,8 @@
     ".copilot/skills/upgrade-version",
     ".copilot/skills/run-scenario-test",
     ".copilot/skills/github-actions-ci",
-    ".copilot/skills/brainstorm"
+    ".copilot/skills/brainstorm",
+    ".copilot/skills/specify"
   ],
   "permissions": {
     "allow": [

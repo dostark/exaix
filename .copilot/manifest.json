@@ -105,6 +105,10 @@
       "short_summary": ""
     },
     {
+      "path": ".copilot/prompts/specify.prompt.md",
+      "short_summary": ""
+    },
+    {
       "path": ".copilot/prompts/self-improvement.prompt.md",
       "short_summary": ""
     },
@@ -455,6 +459,22 @@
         "documentation"
       ],
       "qwen_skill": "remediate-plan-gaps"
+    },
+    {
+      "path": ".copilot/skills/specify/SKILL.md",
+      "agent": "general",
+      "scope": "dev",
+      "title": "Specification Skill (#specify)",
+      "short_summary": "Turn a goal into a reviewable Specification through an evidence-first interview. It names no code and has no steps; #plan writes each phase plan from it.",
+      "version": "1.0.0",
+      "topics": [
+        "specification",
+        "requirements",
+        "elicitation",
+        "planning",
+        "decisions"
+      ],
+      "qwen_skill": "specify"
     },
     {
       "path": ".copilot/skills/commit/SKILL.md",

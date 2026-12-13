@@ -32,6 +32,7 @@ topics: ["reference", "docs", "catalog"]
 | Clean Codebase Skill (#clean-codebase) | [skills/clean-codebase/SKILL.md](skills/clean-codebase/SKILL.md) |
 | GitHub Actions CI Diagnosis (#github-actions-ci) | [skills/github-actions-ci/SKILL.md](skills/github-actions-ci/SKILL.md) |
 | Remediate Plan Gaps Skill (#remediate-plan-gaps) | [skills/remediate-plan-gaps/SKILL.md](skills/remediate-plan-gaps/SKILL.md) |
+| Specification Skill (#specify) | [skills/specify/SKILL.md](skills/specify/SKILL.md) |
 | Commit Skill (#commit) | [skills/commit/SKILL.md](skills/commit/SKILL.md) |
 | Scenario Framework Testing & Evaluation (#run-scenario-test) | [skills/run-scenario-test/SKILL.md](skills/run-scenario-test/SKILL.md) |
 | Dogfood Development Skill (#dogfood-development) | [skills/dogfood-development/SKILL.md](skills/dogfood-development/SKILL.md) |
@@ -87,7 +88,7 @@ topics: ["reference", "docs", "catalog"]
 - **`corpus`** → [docs/README.md](docs/README.md)
 - **`coverage`** → [skills/coverage/SKILL.md](skills/coverage/SKILL.md), [skills/test-development/SKILL.md](skills/test-development/SKILL.md), [skills/tdd-workflow/SKILL.md](skills/tdd-workflow/SKILL.md)
 - **`debugging`** → [skills/run-scenario-test/SKILL.md](skills/run-scenario-test/SKILL.md)
-- **`decisions`** → [skills/brainstorm/SKILL.md](skills/brainstorm/SKILL.md)
+- **`decisions`** → [skills/specify/SKILL.md](skills/specify/SKILL.md), [skills/brainstorm/SKILL.md](skills/brainstorm/SKILL.md)
 - **`delegation`** → [skills/dogfood-development/SKILL.md](skills/dogfood-development/SKILL.md)
 - **`deno-permissions`** → [skills/audit-security/SKILL.md](skills/audit-security/SKILL.md)
 - **`dependencies`** → [skills/upgrade-version/SKILL.md](skills/upgrade-version/SKILL.md), [skills/next-phase/SKILL.md](skills/next-phase/SKILL.md)
@@ -99,7 +100,7 @@ topics: ["reference", "docs", "catalog"]
 - **`documentation`** → [skills/doc/SKILL.md](skills/doc/SKILL.md), [skills/remediate-plan-gaps/SKILL.md](skills/remediate-plan-gaps/SKILL.md), [skills/commit/SKILL.md](skills/commit/SKILL.md)
 - **`dogfooding`** → [skills/plan/SKILL.md](skills/plan/SKILL.md), [skills/dogfood-development/SKILL.md](skills/dogfood-development/SKILL.md)
 - **`edition`** → [skills/edition-development/SKILL.md](skills/edition-development/SKILL.md)
-- **`elicitation`** → [skills/brainstorm/SKILL.md](skills/brainstorm/SKILL.md)
+- **`elicitation`** → [skills/specify/SKILL.md](skills/specify/SKILL.md), [skills/brainstorm/SKILL.md](skills/brainstorm/SKILL.md)
 - **`enterprise`** → [skills/edition-development/SKILL.md](skills/edition-development/SKILL.md)
 - **`evaluation`** → [skills/run-scenario-test/SKILL.md](skills/run-scenario-test/SKILL.md)
 - **`exploration`** → [skills/explore/SKILL.md](skills/explore/SKILL.md)
@@ -128,7 +129,7 @@ topics: ["reference", "docs", "catalog"]
 - **`patterns`** → [skills/exaix-development/SKILL.md](skills/exaix-development/SKILL.md), [skills/review-research/SKILL.md](skills/review-research/SKILL.md)
 - **`performance`** → [skills/review-phase-code/SKILL.md](skills/review-phase-code/SKILL.md)
 - **`phase-selection`** → [skills/next-phase/SKILL.md](skills/next-phase/SKILL.md)
-- **`planning`** → [skills/review-phase-plan/SKILL.md](skills/review-phase-plan/SKILL.md), [skills/plan/SKILL.md](skills/plan/SKILL.md), [skills/remediate-plan-gaps/SKILL.md](skills/remediate-plan-gaps/SKILL.md), [skills/next-phase/SKILL.md](skills/next-phase/SKILL.md), [skills/review-phase-code/SKILL.md](skills/review-phase-code/SKILL.md), [skills/remediate-code-gaps/SKILL.md](skills/remediate-code-gaps/SKILL.md), [skills/review-research/SKILL.md](skills/review-research/SKILL.md), [skills/next-steps/SKILL.md](skills/next-steps/SKILL.md)
+- **`planning`** → [skills/review-phase-plan/SKILL.md](skills/review-phase-plan/SKILL.md), [skills/plan/SKILL.md](skills/plan/SKILL.md), [skills/remediate-plan-gaps/SKILL.md](skills/remediate-plan-gaps/SKILL.md), [skills/specify/SKILL.md](skills/specify/SKILL.md), [skills/next-phase/SKILL.md](skills/next-phase/SKILL.md), [skills/review-phase-code/SKILL.md](skills/review-phase-code/SKILL.md), [skills/remediate-code-gaps/SKILL.md](skills/remediate-code-gaps/SKILL.md), [skills/review-research/SKILL.md](skills/review-research/SKILL.md), [skills/next-steps/SKILL.md](skills/next-steps/SKILL.md)
 - **`portal`** → [skills/audit-security/SKILL.md](skills/audit-security/SKILL.md)
 - **`positioning`** → [skills/comparative-analysis/SKILL.md](skills/comparative-analysis/SKILL.md)
 - **`prioritization`** → [skills/next-phase/SKILL.md](skills/next-phase/SKILL.md)
@@ -144,7 +145,7 @@ topics: ["reference", "docs", "catalog"]
 - **`reference`** → [docs/README.md](docs/README.md), [DOCS.md](DOCS.md)
 - **`regression`** → [skills/fix-bug/SKILL.md](skills/fix-bug/SKILL.md), [skills/upgrade-version/SKILL.md](skills/upgrade-version/SKILL.md)
 - **`remediation`** → [skills/remediate-plan-gaps/SKILL.md](skills/remediate-plan-gaps/SKILL.md), [skills/remediate-code-gaps/SKILL.md](skills/remediate-code-gaps/SKILL.md)
-- **`requirements`** → [skills/brainstorm/SKILL.md](skills/brainstorm/SKILL.md)
+- **`requirements`** → [skills/specify/SKILL.md](skills/specify/SKILL.md), [skills/brainstorm/SKILL.md](skills/brainstorm/SKILL.md)
 - **`retrospective`** → [skills/self-improvement/SKILL.md](skills/self-improvement/SKILL.md)
 - **`review`** → [skills/review-phase-code/SKILL.md](skills/review-phase-code/SKILL.md)
 - **`risk`** → [skills/review-phase-plan/SKILL.md](skills/review-phase-plan/SKILL.md)
@@ -162,6 +163,7 @@ topics: ["reference", "docs", "catalog"]
 - **`skills`** → [prompts/README.md](prompts/README.md)
 - **`solo`** → [skills/edition-development/SKILL.md](skills/edition-development/SKILL.md)
 - **`source`** → [skills/exaix-development/SKILL.md](skills/exaix-development/SKILL.md)
+- **`specification`** → [skills/specify/SKILL.md](skills/specify/SKILL.md)
 - **`steps`** → [skills/next-steps/SKILL.md](skills/next-steps/SKILL.md)
 - **`strategy`** → [skills/comparative-analysis/SKILL.md](skills/comparative-analysis/SKILL.md)
 - **`structured-logging`** → [skills/commit/SKILL.md](skills/commit/SKILL.md)

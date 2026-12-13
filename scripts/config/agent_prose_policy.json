@@ -25,12 +25,12 @@
   "sources": [
     {
       "path": "Skills/requirements-analysis/SKILL.md",
-      "contentHash": "75c79be4952930c1b130c08147e6d132e6fa023709aa6fda98b8e33ff668bf66",
+      "contentHash": "54c953ac7482b3dc9c5ff873f36e6b515eec749bb5010e717ee97d847e389585",
       "kind": "mixed",
       "spans": [
         {
           "selector": "yaml:description",
-          "contentHash": "fb1a5ba9395941696d2b9e8955fe9c8f5d527472c1db3b2618ad97bffb6356d3",
+          "contentHash": "eef40496527f3197a71d5c10a2cccfe6793e78c129e1908059023f7727178a52",
           "kind": "instruction",
           "mode": "descriptive",
           "reason": "frontmatter prose value",
@@ -69,7 +69,39 @@
           "sentenceModes": []
         },
         {
+          "selector": "heading:Write the Specification",
+          "contentHash": "2f37b5739c35df5f93966db7247f97b76ebff2dd2780085981c46ed9a4ebc844",
+          "kind": "instruction",
+          "mode": "descriptive",
+          "reason": "guidance prose",
+          "sentenceModes": []
+        },
+        {
+          "selector": "heading:Acceptance Criteria (EARS)",
+          "contentHash": "6e49711d363e5163aed94d3577e46b117040f8e9a4d9a890ccb9535ef3a6a0be",
+          "kind": "instruction",
+          "mode": "procedural",
+          "reason": "guidance prose",
+          "sentenceModes": []
+        },
+        {
           "selector": "fence:1",
+          "contentHash": "22e2cd05cddaf8d5e1aaab95aaa60f596cf6a465069d3cc3aba6dbec15e25427",
+          "kind": "literal",
+          "mode": "descriptive",
+          "reason": "fenced code or example: preserved, not counted",
+          "sentenceModes": []
+        },
+        {
+          "selector": "heading:User Story Format",
+          "contentHash": "cd1308c908bcda6b4f143fc7c0c78c846983eaaa923d41f938f632df7a62e340",
+          "kind": "instruction",
+          "mode": "procedural",
+          "reason": "guidance prose",
+          "sentenceModes": []
+        },
+        {
+          "selector": "fence:2",
           "contentHash": "a724a8c08739de108c8c4da2db8bfd4a3210127f8ebad3db7c0c3b1bd62dbcfa",
           "kind": "instruction",
           "mode": "descriptive",
@@ -77,16 +109,8 @@
           "sentenceModes": []
         },
         {
-          "selector": "fence:2",
-          "contentHash": "2dc7496daddaa43307806352688474faf2ef895538617ab7cde02ad2fccf7a2b",
-          "kind": "instruction",
-          "mode": "descriptive",
-          "reason": "fenced prose block",
-          "sentenceModes": []
-        },
-        {
           "selector": "heading:Quality Checklist",
-          "contentHash": "9402e16941dd05b0f97cee67c7121b55b0d4c3329f09f20ffc34d1195d67f778",
+          "contentHash": "e8d4d9b2834cd91d374118df25b5fcb97357a3717d4fca97622e2fb61674dc06",
           "kind": "instruction",
           "mode": "descriptive",
           "reason": "guidance prose",
@@ -94,11 +118,11 @@
         }
       ],
       "review": {
-        "reviewer": "Claude Code (Claude Sonnet 5.5), reviewed the merged specification-first guidance against the STE rules on 2026-11-16",
-        "reviewedHash": "75c79be4952930c1b130c08147e6d132e6fa023709aa6fda98b8e33ff668bf66",
+        "reviewer": "Claude Code (Claude Opus 5.5), reviewed the Specification sections and the EARS criteria guidance against the STE rules on 2026-12-13",
+        "reviewedHash": "54c953ac7482b3dc9c5ff873f36e6b515eec749bb5010e717ee97d847e389585",
         "ruleContractHash": "9c1646ba672383e2973cc5377efd8890bc8047e121634a9d07a6bb7bbc390753",
         "technicalTermsHash": "121cdc4d9fbf8d8a6e0441ecff4147565ba8940267665540bbe616d52658fafa",
-        "classificationHash": "e129ad27ba2deca3ecce0851baff0741e4fa363a6e85c72693279fbe5d020638",
+        "classificationHash": "dd4fe62e819ccf37463ed102cee6a05c8e5cfd54ed709acd6fd2d9bbb334f666",
         "contextHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
         "ruleDecisions": [
           {
@@ -129,7 +153,7 @@
           {
             "ruleId": "STE-8.5",
             "outcome": "pass",
-            "reason": "The numbered discovery loop uses imperative steps with bounded sentence lengths."
+            "reason": "The numbered discovery loop and the Specification section list use bounded items and imperative steps."
           },
           {
             "ruleId": "STE-8.6",
@@ -149,7 +173,7 @@
           {
             "ruleId": "EXAIX-02",
             "outcome": "pass",
-            "reason": "The additions cover only material uncertainty, decision records and selective ADR proposals."
+            "reason": "The additions cover only the Specification sections, EARS criteria with stable IDs and the sized phase list."
           },
           {
             "ruleId": "EXAIX-03",
@@ -159,7 +183,7 @@
           {
             "ruleId": "EXAIX-04",
             "outcome": "pass",
-            "reason": "The body explains the method and the sidecar supplies its constraints and output obligations."
+            "reason": "The Specification section gives the order of the record once. The sidecar supplies its constraints and output obligations."
           },
           {
             "ruleId": "EXAIX-05",
@@ -173,7 +197,7 @@
     },
     {
       "path": "Skills/requirements-analysis/exaix.yaml",
-      "contentHash": "f042a4b4babceed6680675fb68794d5e06208c627d05e1c9485e737052bd350e",
+      "contentHash": "57451ad4501706103dc28dae9b06faf5ecef95948f99f1c2bc88af3877123f9c",
       "kind": "mixed",
       "spans": [
         {
@@ -210,15 +234,15 @@
         },
         {
           "selector": "yaml:constraints[3]",
-          "contentHash": "2502e8f6eeb00081f610760c35ddd4e0606907a68fff9e07993b3af82ee7ff49",
+          "contentHash": "3d2b6fef76222482fb3b09b1a8ebe32e3ed859663c2a57461e0329184d42cabf",
           "kind": "instruction",
-          "mode": "descriptive",
+          "mode": "procedural",
           "reason": "sidecar prose value",
           "sentenceModes": []
         },
         {
           "selector": "yaml:constraints[4]",
-          "contentHash": "bd1275bffc3fa19672e7fa5a916aaae8cff2a239587110b046729fead0ea76d4",
+          "contentHash": "4df95ea14870f51364d985ce5527f18ff1628ed303d8585b1184f9ccabe99a92",
           "kind": "instruction",
           "mode": "descriptive",
           "reason": "sidecar prose value",
@@ -226,7 +250,7 @@
         },
         {
           "selector": "yaml:constraints[5]",
-          "contentHash": "5373667c257b58519b3a4efa2b6aab561543d44b13d7e2fcafd82e57143aadea",
+          "contentHash": "2502e8f6eeb00081f610760c35ddd4e0606907a68fff9e07993b3af82ee7ff49",
           "kind": "instruction",
           "mode": "descriptive",
           "reason": "sidecar prose value",
@@ -234,7 +258,7 @@
         },
         {
           "selector": "yaml:constraints[6]",
-          "contentHash": "8a000cb3b8526f9dcc8fc48b6c3b837896db683a0b129de8298872921599a902",
+          "contentHash": "bd1275bffc3fa19672e7fa5a916aaae8cff2a239587110b046729fead0ea76d4",
           "kind": "instruction",
           "mode": "descriptive",
           "reason": "sidecar prose value",
@@ -242,7 +266,7 @@
         },
         {
           "selector": "yaml:constraints[7]",
-          "contentHash": "705c29c7522bcd161789f915e6d16e2350a0a0a9f753d5f3d24d9fdbd13df995",
+          "contentHash": "5373667c257b58519b3a4efa2b6aab561543d44b13d7e2fcafd82e57143aadea",
           "kind": "instruction",
           "mode": "descriptive",
           "reason": "sidecar prose value",
@@ -250,15 +274,15 @@
         },
         {
           "selector": "yaml:constraints[8]",
-          "contentHash": "bd7b56e7642b22f541088ae3f2486b42b645b55af97fc91daab0ac70ed13f618",
+          "contentHash": "8a000cb3b8526f9dcc8fc48b6c3b837896db683a0b129de8298872921599a902",
           "kind": "instruction",
-          "mode": "procedural",
+          "mode": "descriptive",
           "reason": "sidecar prose value",
           "sentenceModes": []
         },
         {
           "selector": "yaml:constraints[9]",
-          "contentHash": "065fabad3ecf3eb910b2d60fc48b1405473780f273798ab6cc6ba87e93dfb0b1",
+          "contentHash": "705c29c7522bcd161789f915e6d16e2350a0a0a9f753d5f3d24d9fdbd13df995",
           "kind": "instruction",
           "mode": "descriptive",
           "reason": "sidecar prose value",
@@ -266,6 +290,22 @@
         },
         {
           "selector": "yaml:constraints[10]",
+          "contentHash": "bd7b56e7642b22f541088ae3f2486b42b645b55af97fc91daab0ac70ed13f618",
+          "kind": "instruction",
+          "mode": "procedural",
+          "reason": "sidecar prose value",
+          "sentenceModes": []
+        },
+        {
+          "selector": "yaml:constraints[11]",
+          "contentHash": "065fabad3ecf3eb910b2d60fc48b1405473780f273798ab6cc6ba87e93dfb0b1",
+          "kind": "instruction",
+          "mode": "descriptive",
+          "reason": "sidecar prose value",
+          "sentenceModes": []
+        },
+        {
+          "selector": "yaml:constraints[12]",
           "contentHash": "dffe340a4b8c31685d5af510a4c113bf6f9a1126d576ee17481dc1674bf03cb2",
           "kind": "instruction",
           "mode": "descriptive",
@@ -273,7 +313,7 @@
           "sentenceModes": []
         },
         {
-          "selector": "yaml:constraints[11]",
+          "selector": "yaml:constraints[13]",
           "contentHash": "eebdb78bb837ccbaa0081f2e5be52e1492a9c1101bf55ea87e0790ffee84f6a3",
           "kind": "instruction",
           "mode": "procedural",
@@ -282,15 +322,15 @@
         },
         {
           "selector": "yaml:output_requirements[0]",
-          "contentHash": "5608bd21808cfd6ccbdcc8bc7e16e7d3510bbeaac39d7e14671079f181b52884",
+          "contentHash": "e166edcf3f6faff5a49c4574ed51962c6241c775b2e389301f3e75878f7001ac",
           "kind": "instruction",
-          "mode": "procedural",
+          "mode": "descriptive",
           "reason": "sidecar prose value",
           "sentenceModes": []
         },
         {
           "selector": "yaml:output_requirements[1]",
-          "contentHash": "6180bcc5ae70d346ec9a57d23bc8fb0aeef3064953b3e45017f57963588c76a8",
+          "contentHash": "1777b6575f6f8991add265f9b95bf6b6597c9b62238e6d8952a02ffef85c8f3a",
           "kind": "instruction",
           "mode": "descriptive",
           "reason": "sidecar prose value",
@@ -298,7 +338,7 @@
         },
         {
           "selector": "yaml:output_requirements[2]",
-          "contentHash": "0f273d6015da4a353e62fd0187fca298aeadc9a3276d84e011b942a48c9b7053",
+          "contentHash": "38d3e76c08e8dc6754b63c0628b311fc465af7cebfb522394b66f3597ba57092",
           "kind": "instruction",
           "mode": "descriptive",
           "reason": "sidecar prose value",
@@ -306,7 +346,7 @@
         },
         {
           "selector": "yaml:output_requirements[3]",
-          "contentHash": "854c192772452ccf2023a828cf205ac55b2e9157348817ecfaffe253841c3f4a",
+          "contentHash": "0f273d6015da4a353e62fd0187fca298aeadc9a3276d84e011b942a48c9b7053",
           "kind": "instruction",
           "mode": "descriptive",
           "reason": "sidecar prose value",
@@ -314,7 +354,7 @@
         },
         {
           "selector": "yaml:output_requirements[4]",
-          "contentHash": "5476e471216d0e706cd6d67f89ee94e076f32f7ec193846a3b24c3aa1e7fd7de",
+          "contentHash": "854c192772452ccf2023a828cf205ac55b2e9157348817ecfaffe253841c3f4a",
           "kind": "instruction",
           "mode": "descriptive",
           "reason": "sidecar prose value",
@@ -322,7 +362,7 @@
         },
         {
           "selector": "yaml:output_requirements[5]",
-          "contentHash": "97683bae083782bdbffdffdd42742cd94916fdc5051f53087bd9b45df73285f2",
+          "contentHash": "5476e471216d0e706cd6d67f89ee94e076f32f7ec193846a3b24c3aa1e7fd7de",
           "kind": "instruction",
           "mode": "descriptive",
           "reason": "sidecar prose value",
@@ -330,7 +370,7 @@
         },
         {
           "selector": "yaml:output_requirements[6]",
-          "contentHash": "da62baf4d3bdcf41411001eda04a4d42687b720e90c81272dc8708fa7217e3a2",
+          "contentHash": "97683bae083782bdbffdffdd42742cd94916fdc5051f53087bd9b45df73285f2",
           "kind": "instruction",
           "mode": "descriptive",
           "reason": "sidecar prose value",
@@ -338,7 +378,7 @@
         },
         {
           "selector": "yaml:output_requirements[7]",
-          "contentHash": "648ed14223dc969d9781960f0f03c2afd6bf2790f5d3933731a57815b1b1ed91",
+          "contentHash": "da62baf4d3bdcf41411001eda04a4d42687b720e90c81272dc8708fa7217e3a2",
           "kind": "instruction",
           "mode": "descriptive",
           "reason": "sidecar prose value",
@@ -346,6 +386,14 @@
         },
         {
           "selector": "yaml:output_requirements[8]",
+          "contentHash": "648ed14223dc969d9781960f0f03c2afd6bf2790f5d3933731a57815b1b1ed91",
+          "kind": "instruction",
+          "mode": "descriptive",
+          "reason": "sidecar prose value",
+          "sentenceModes": []
+        },
+        {
+          "selector": "yaml:output_requirements[9]",
           "contentHash": "c9b2312a29c7a07209f3d7c28b84b7246514634352a7721e795f2855605bd60e",
           "kind": "instruction",
           "mode": "descriptive",
@@ -378,11 +426,11 @@
         }
       ],
       "review": {
-        "reviewer": "Claude Code (Claude Sonnet 5.5), reviewed the merged specification-first guidance against the STE rules on 2026-11-16",
-        "reviewedHash": "f042a4b4babceed6680675fb68794d5e06208c627d05e1c9485e737052bd350e",
+        "reviewer": "Claude Code (Claude Opus 5.5), reviewed the Specification sections and the EARS criteria guidance against the STE rules on 2026-12-13",
+        "reviewedHash": "57451ad4501706103dc28dae9b06faf5ecef95948f99f1c2bc88af3877123f9c",
         "ruleContractHash": "9c1646ba672383e2973cc5377efd8890bc8047e121634a9d07a6bb7bbc390753",
         "technicalTermsHash": "121cdc4d9fbf8d8a6e0441ecff4147565ba8940267665540bbe616d52658fafa",
-        "classificationHash": "c1345fef9380dc73cf89aecac45bd182a9581fa0df01dbe41d7c0f873fcfb47d",
+        "classificationHash": "4dd6b44d95157c89f341e634d78f04d669afa74630392d9491c2144299f86992",
         "contextHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
         "ruleDecisions": [
           {
@@ -413,7 +461,7 @@
           {
             "ruleId": "STE-8.5",
             "outcome": "pass",
-            "reason": "The numbered discovery loop uses imperative steps with bounded sentence lengths."
+            "reason": "The numbered discovery loop and the Specification section list use bounded items and imperative steps."
           },
           {
             "ruleId": "STE-8.6",
@@ -433,7 +481,7 @@
           {
             "ruleId": "EXAIX-02",
             "outcome": "pass",
-            "reason": "The additions cover only material uncertainty, decision records and selective ADR proposals."
+            "reason": "The additions cover only the Specification sections, EARS criteria with stable IDs and the sized phase list."
           },
           {
             "ruleId": "EXAIX-03",
@@ -443,7 +491,7 @@
           {
             "ruleId": "EXAIX-04",
             "outcome": "pass",
-            "reason": "The body explains the method and the sidecar supplies its constraints and output obligations."
+            "reason": "The Specification section gives the order of the record once. The sidecar supplies its constraints and output obligations."
           },
           {
             "ruleId": "EXAIX-05",

@@ -1,6 +1,6 @@
 ---
 name: requirements-analysis
-description: "Framework for translating business needs into clear, actionable technical specifications with user stories, acceptance criteria, and success metrics"
+description: "Framework for translating business needs into a Specification with EARS acceptance criteria, decisions, risks, and a phase list"
 ---
 
 # Requirements Analysis & Specification
@@ -73,7 +73,52 @@ project's existing artifact approval rules. A reversible label choice stays in
 the requirements record. Do not create an ADR or glossary hierarchy
 automatically.
 
+## Write the Specification
+
+A Specification is the requirements artifact. It states what and why, not how. It can be
+written before the phases that implement it. It has no steps. It names no symbol,
+signature, line number, or test name. The implementation plan names code when its phase
+starts.
+
+Write these sections in this order:
+
+1. Problem: who has it, and the result they need.
+1. Scope and exclusions.
+1. Decision ledger: each decision with its ID, reason, source, and owner. Assumptions and
+   `PENDING USER DECISION` items follow.
+1. ADR candidates: only the tradeoffs that qualify (see above).
+1. Acceptance criteria: ID, EARS sentence, quality, and source decision.
+1. Risks: risk, effect, and mitigation.
+1. Requirement cost: requirement, package or tool, configuration-only alternative, and
+   what the alternative gives up.
+1. Phases: ID, title, dependencies, criteria IDs, and a size estimate.
+1. Open questions.
+
+Split the work into phases only when one phase is too large to review and verify. Give each
+phase a size estimate of S, M, or L with a short reason.
+
+A changed Specification is a new revision. It names the revision it replaces and keeps the
+criteria IDs. A plan written from an older revision is stale.
+
+## Acceptance Criteria (EARS)
+
+Write each criterion as one EARS sentence:
+
+```text
+Ubiquitous:        The [system] shall [response].
+Event:             When [trigger], the [system] shall [response].
+State:             While [state], the [system] shall [response].
+Unwanted behavior: If [condition], then the [system] shall [response].
+Optional feature:  Where [feature], the [system] shall [response].
+```
+
+Give each criterion an ID: AC-01, AC-02, and so on. Do not reuse or renumber an ID. A
+non-functional criterion names its quality, for example performance, reliability, or
+security.
+
 ## User Story Format
+
+Use a user story as context for a criterion. It does not replace the criterion.
 
 ```text
 As a [user type],
@@ -81,20 +126,13 @@ I want [capability/feature],
 So that [benefit/value].
 ```
 
-## Acceptance Criteria (Given-When-Then)
-
-```text
-Given [precondition],
-When [action],
-Then [expected result].
-```
-
 ## Quality Checklist
 
-- [ ] All user stories follow standard format
+- [ ] Every acceptance criterion is one EARS sentence with a stable ID
 - [ ] Acceptance criteria are testable
-- [ ] Scope is clearly defined
-- [ ] Priorities are assigned
-- [ ] Dependencies are identified
+- [ ] Scope and exclusions are clearly defined
+- [ ] Every decision has a reason, a source, and an owner
+- [ ] Dependencies between phases are identified
 - [ ] Success metrics are measurable
 - [ ] Edge cases are considered
+- [ ] The Specification has no steps and names no code
