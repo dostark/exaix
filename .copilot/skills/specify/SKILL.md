@@ -9,7 +9,7 @@ scope: dev
 title: "Specification Skill (#specify)"
 description: Write a Specification, the pre-plan for one or more phases — problem, scope, decision ledger, EARS acceptance criteria with stable IDs, risks, requirement cost and a sized phase list, with no steps
 short_summary: "Turn a goal into a reviewable Specification through an evidence-first interview. It names no code and has no steps; #plan writes each phase plan from it."
-version: "1.1.0"
+version: "1.2.0"
 topics: ["specification", "requirements", "elicitation", "planning", "decisions"]
 qwen_skill: specify
 ---
@@ -59,17 +59,31 @@ Key points
    - Make each criterion a pass or fail check. A criterion that no test can check is not a criterion.
    - Name the quality of a non-functional criterion, for example performance or security.
 
-5. Price the requirements
+5. Name the formal components
+   - Do this step only when the owner asks for formal components.
+   - List each component that needs a proof: a state machine, a security or authorization
+     rule, or decision logic that other components trust. Give each a name, its kind and the
+     criteria IDs it must prove. Ask the owner to confirm the list.
+   - For each component, write a Dafny model. Put the state or data in datatypes and each
+     criterion in a predicate. A state machine also gets its initial predicate, its next-state
+     relation and its invariants. Mark the model functions ghost.
+   - The model states what, never how. It names no Go symbol, file or test.
+   - Prove the model's own lemmas: each invariant holds at the start and after each step, and
+     one witness meets all criteria together.
+   - Run dafny verify without --allow-warnings, then dafny audit. Stop on any warning or audit
+     finding.
+
+6. Price the requirements
    - For each requirement that needs a new package, tool, dependency or generated artifact,
      write the configuration-only alternative and what it gives up.
    - Ask the owner to keep or drop a costly requirement. Do not add the cost silently.
 
-6. Split into phases
+7. Split into phases
    - Split the work into phases only when one phase is too large to review and verify.
    - For each phase: an ID, a title, depends_on, the criteria IDs it delivers and a size estimate.
    - The size estimate is S, M or L with a short reason. Do not write steps.
 
-7. Stop and confirm
+8. Stop and confirm
    - Stop when no open question can change the criteria, or each one is PENDING USER DECISION.
    - Show the Specification draft and ask for explicit confirmation.
    - After confirmation, write the file and report its path.
@@ -88,11 +102,15 @@ Specification sections (in this order)
    7. Risks: risk, effect, mitigation.
    8. Requirement cost: requirement, package or tool, configuration-only alternative, what it gives up.
    9. Phases: ID, title, depends_on, criteria IDs, size estimate.
-   10. Open questions.
+   10. Formal components, only when the owner asks for them: name, kind, criteria IDs, model file.
+   11. Open questions.
 
 Where it lives
    - exaix-dev-docs/planning/specifications/<kebab-slug>-r<N>.md, in the private planning
      tree. N is the revision, from 1. Each revision is its own file.
+   - The Dafny models of revision N live in
+     exaix-dev-docs/planning/specifications/<kebab-slug>-r<N>-formal/, one file per component.
+     They belong to the revision. Do not edit them after the revision is ACCEPTED.
 
 Revisions
    - Do not edit an ACCEPTED revision.
@@ -136,7 +154,7 @@ Do / Don't
 1. Evidence with a source per fact, and any overlap with open phases.
 1. Decision ledger and the ranked open decisions.
 1. One question, its answers, criteria and recommendation, until the stop rule holds.
-1. The Specification draft in the ten sections above.
+1. The Specification draft in the sections above, and the verified Dafny models.
 1. The confirmation request, then the path of the written file.
 
 ## Examples
