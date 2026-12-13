@@ -89,9 +89,10 @@ Start the Specification with a header of four lines:
 - Replaces: the ID and revision of the Specification that it replaces, as the request gives
   them, or `none`.
 
-The runtime stores the record with its ID, its digest, its status, and the digest of the
-replaced revision. The header lets a reader and the planner match the text to that
-record.
+The factory runtime stores a Specification record with its ID, digest, status, and the
+digest of the replaced revision. Another runtime can store only the structured request
+specification, which has none of these fields. The header lets a reader and the planner match
+the text to a stored record when one exists.
 
 Then write these sections in this order:
 
@@ -106,6 +107,9 @@ Then write these sections in this order:
    what the alternative gives up.
 1. Phases: ID, title, dependencies, criteria IDs, and a size estimate.
 1. Open questions.
+
+The stored phase record keeps only each phase's ID and dependencies. The phase title, the
+criteria IDs, and the size are in the text only.
 
 Do not invent a Specification ID, a request ID, or the digest of an earlier revision. When the
 runtime stores the Specification as a record, the runtime sets them.

@@ -25,7 +25,7 @@
   "sources": [
     {
       "path": "Skills/requirements-analysis/SKILL.md",
-      "contentHash": "947a2cd79bf9a307ff252bc25edf00d9cfb1bc3b67eec2481311302febbdb870",
+      "contentHash": "cfbd9d1d7755404210bae834f41067f28dabdc3e35e955253a4088c128ee2e66",
       "kind": "mixed",
       "spans": [
         {
@@ -70,7 +70,7 @@
         },
         {
           "selector": "heading:Write the Specification",
-          "contentHash": "47a1a0ccf1f3b6bcfeb5ae1cd57187f42a535310c39576d5bee6807bac540b46",
+          "contentHash": "5405475be74ddeff3f797cf0fd98daf93696a4bf40de0c8e35dd1f5ee6e4d42c",
           "kind": "instruction",
           "mode": "descriptive",
           "reason": "guidance prose",
@@ -118,11 +118,11 @@
         }
       ],
       "review": {
-        "reviewer": "Claude Code (Claude Opus 5.5), reviewed the Specification header, the criterion ID rule and the sidecar wording against the STE rules on 2026-12-13",
-        "reviewedHash": "947a2cd79bf9a307ff252bc25edf00d9cfb1bc3b67eec2481311302febbdb870",
+        "reviewer": "Claude Code (Claude Opus 5.5), reviewed the runtime record paragraph and the phase-field note against the STE rules on 2026-12-13",
+        "reviewedHash": "cfbd9d1d7755404210bae834f41067f28dabdc3e35e955253a4088c128ee2e66",
         "ruleContractHash": "9c1646ba672383e2973cc5377efd8890bc8047e121634a9d07a6bb7bbc390753",
         "technicalTermsHash": "121cdc4d9fbf8d8a6e0441ecff4147565ba8940267665540bbe616d52658fafa",
-        "classificationHash": "18c942a9d00806680aba4f6c6ab756bb005ab87444dce79d02396ee41fefabf5",
+        "classificationHash": "7495783c2b4f497026959a29c7c3a11ef39cf7bb59e67f729d8b118a8ebe1b91",
         "contextHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
         "ruleDecisions": [
           {
@@ -1425,7 +1425,7 @@
     },
     {
       "path": "skills/plan/SKILL.md",
-      "contentHash": "c52ef00a1dab6826dbef7585b84794a5c20db3d09b0baf60ed373219e6724289",
+      "contentHash": "a34732d543ef33c30287e400b365c609ff33d679905f240cfacc7e22cbcd7620",
       "kind": "instruction",
       "spans": [
         {
@@ -1470,7 +1470,7 @@
         },
         {
           "selector": "heading:0. Resolve decisions before drafting",
-          "contentHash": "87fb29b6feba01b2667a360c530da5e7c4f633cdb96ba4f507c933f1e6c2c9f6",
+          "contentHash": "7d1499ea14958d3b3208c2589f0a4143a87ec2a1ddc2bb69abca7eee169a5b7f",
           "kind": "instruction",
           "mode": "descriptive",
           "reason": "guidance prose",
@@ -1638,11 +1638,11 @@
         }
       ],
       "review": {
-        "reviewer": "Claude Code (Claude Opus 5.5), reviewed the accepted-head selection paragraph against the STE rules on 2026-12-13",
-        "reviewedHash": "c52ef00a1dab6826dbef7585b84794a5c20db3d09b0baf60ed373219e6724289",
+        "reviewer": "Claude Code (Claude Opus 5.5), reviewed the Specification pin and stale-plan rule against the STE rules on 2026-12-13",
+        "reviewedHash": "a34732d543ef33c30287e400b365c609ff33d679905f240cfacc7e22cbcd7620",
         "ruleContractHash": "9c1646ba672383e2973cc5377efd8890bc8047e121634a9d07a6bb7bbc390753",
         "technicalTermsHash": "121cdc4d9fbf8d8a6e0441ecff4147565ba8940267665540bbe616d52658fafa",
-        "classificationHash": "94c62a43f1372897eb61b3a43c19fdce62296e2260002b6d55807f70f6f6062a",
+        "classificationHash": "d072aa6db7128c2f7734b9e6fa0bcbad0cb63e44f39210811aba5e78a88fa309",
         "contextHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
         "ruleDecisions": [
           {

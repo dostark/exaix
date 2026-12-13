@@ -9,7 +9,7 @@ scope: dev
 title: "Specification Skill (#specify)"
 description: Write a Specification, the pre-plan for one or more phases — problem, scope, decision ledger, EARS acceptance criteria with stable IDs, risks, requirement cost and a sized phase list, with no steps
 short_summary: "Turn a goal into a reviewable Specification through an evidence-first interview. It names no code and has no steps; #plan writes each phase plan from it."
-version: "1.2.0"
+version: "1.3.0"
 topics: ["specification", "requirements", "elicitation", "planning", "decisions"]
 qwen_skill: specify
 ---
@@ -60,18 +60,23 @@ Key points
    - Name the quality of a non-functional criterion, for example performance or security.
 
 5. Name the formal components
-   - Do this step only when the owner asks for formal components.
-   - List each component that needs a proof: a state machine, a security or authorization
-     rule, or decision logic that other components trust. Give each a name, its kind and the
-     criteria IDs it must prove. Ask the owner to confirm the list.
-   - For each component, write a Dafny model. Put the state or data in datatypes and each
-     criterion in a predicate. A state machine also gets its initial predicate, its next-state
-     relation and its invariants. Mark the model functions ghost.
+   - Do this step when the criteria touch a component of one of three kinds: a state machine,
+     a security or authorization rule, or decision logic that other components trust.
+   - List each such component. Record a decision for each: formal, with the criteria IDs that
+     its proofs must cover, or tests only, with a reason. Ask the owner to confirm the list.
+     The owner or the Specification reviewer can change a decision; the change is a new
+     revision.
+   - For each formal component, write a Dafny model in <component>.dfy, in a module named
+     <Component>Model. Put the state or data in datatypes. A state machine gets its initial
+     predicate Init and its next-state relation Next. Mark the model functions ghost.
    - The model states what, never how. It names no Go symbol, file or test.
-   - Prove the model's own lemmas: each invariant holds at the start and after each step, and
-     one witness meets all criteria together.
-   - Run dafny verify without --allow-warnings, then dafny audit. Stop on any warning or audit
-     finding.
+   - Prove each criterion as a lemma over Init and Next, or as an invariant that Init sets up
+     and every Next step keeps. Add one witness lemma: a state that meets every state
+     criterion. The witness shows only that the criteria are not vacuous.
+   - Use Dafny 4.11.0 from the pinned toolchain image. Run dafny verify without
+     --allow-warnings, then dafny audit. dafny audit exits 0 even when it reports a finding, so
+     read its report. Stop on any warning or audit finding: a model has no approved finding.
+     Do not use expect.
 
 6. Price the requirements
    - For each requirement that needs a new package, tool, dependency or generated artifact,
@@ -102,22 +107,28 @@ Specification sections (in this order)
    7. Risks: risk, effect, mitigation.
    8. Requirement cost: requirement, package or tool, configuration-only alternative, what it gives up.
    9. Phases: ID, title, depends_on, criteria IDs, size estimate.
-   10. Formal components, only when the owner asks for them: name, kind, criteria IDs, model file.
+   10. Formal components: each component of the three kinds, its kind, its decision (formal
+       with criteria IDs, or tests only with a reason) and, when formal, its model file path
+       relative to the models folder.
    11. Open questions.
 
 Where it lives
    - exaix-dev-docs/planning/specifications/<kebab-slug>-r<N>.md, in the private planning
      tree. N is the revision, from 1. Each revision is its own file.
    - The Dafny models of revision N live in
-     exaix-dev-docs/planning/specifications/<kebab-slug>-r<N>-formal/, one file per component.
-     They belong to the revision. Do not edit them after the revision is ACCEPTED.
+     exaix-dev-docs/planning/specifications/<kebab-slug>-r<N>-formal/, one <component>.dfy
+     file per formal component. They belong to the revision and are frozen with it: a change
+     is a new revision with a new folder.
+   - The revision digest is the SHA-256 of the sorted sha256sum lines of the revision file and
+     every file of its models folder, with paths relative to the specifications folder.
 
 Revisions
    - Do not edit an ACCEPTED revision.
    - To change a Specification, write revision N+1 as a new file with the same spec_id. Set
      supersedes to the path of revision N, and keep the criteria IDs.
    - When the owner accepts revision N+1, set revision N to SUPERSEDED. Change nothing else in it.
-   - The accepted head of a spec_id is its one ACCEPTED revision. #plan pins it.
+   - The accepted head of a spec_id is its one ACCEPTED revision. #plan pins its spec_id,
+     its revision digest and the phase.
    - A phase plan that was written from an older revision is stale. #plan writes it again.
 
 Handoff

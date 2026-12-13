@@ -3,6 +3,6 @@
   {"name":"fix-bug","root":"blueprint","revision":"e7edc536-38cb-5e69-bf8a-250758f48466","sha256":"84590eab75f7461b0f6d4fe37cda7f896c04cf15e815a1bb30d2f73156a461ff"},
   {"name":"test-development","root":"dogfood","revision":"eb1800cc-838a-55ce-b34e-6ebd17065424","sha256":"95bd7940fec23b25a6a4f817f9438835de1224bbc950dabf0e2f64b14ae9b29a"},
   {"name":"tdd-methodology","root":"blueprint","revision":"f6a8d028-3d2d-5073-ab70-83950754fd9a","sha256":"4ee3d2fa2ab786da66909f0b9f4b0ad2322a0ae0722f7982f220e17c21f5bd72"},
-  {"name":"requirements-analysis","root":"blueprint","revision":"c5b36bcb-b26f-55a7-824a-72a4682a7d0a","sha256":"d26351b034e8c3e82666f2b732a9f2e6252e01321f8973e62de59974a5a8db49"},
-  {"name":"plan","root":"dogfood","revision":"5c58baac-83b4-5108-8a26-f7191a19735d","sha256":"4eaed24f2ac79ae6642339c4b8b90a0098c5f7ccb6401c712cffd27a28fd25f7"}
+  {"name":"requirements-analysis","root":"blueprint","revision":"42f0d919-de85-5102-a09e-dd522ff060b5","sha256":"e2c5993a78dbcbccc1abb845c148128db371b4cf12da6e38ffb2292800c10b50"},
+  {"name":"plan","root":"dogfood","revision":"048e5cbf-eabd-54e2-92ac-9b2f54be6864","sha256":"efa3286bbcdd182afb373a78cd5c35487e889e205acc643a48784117f2308e8b"}
 ]
