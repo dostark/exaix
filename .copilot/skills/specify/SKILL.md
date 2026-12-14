@@ -9,7 +9,7 @@ scope: dev
 title: "Specification Skill (#specify)"
 description: Write a Specification, the pre-plan for one or more phases — problem, scope, decision ledger, EARS acceptance criteria with stable IDs, risks, requirement cost and a sized phase list, with no steps
 short_summary: "Turn a goal into a reviewable Specification through an evidence-first interview. It names no code and has no steps; #plan writes each phase plan from it."
-version: "1.3.0"
+version: "1.4.0"
 topics: ["specification", "requirements", "elicitation", "planning", "decisions"]
 qwen_skill: specify
 ---
@@ -18,7 +18,8 @@ qwen_skill: specify
 Key points
 
 - A Specification is the pre-plan. It says what and why, never how.
-- It can be written phases ahead. It names no symbol, signature, line, test name or step.
+- It can be written phases ahead. It names no Go symbol, signature, line, test name or step.
+  The Dafny models of formal components are its only code.
 - Evidence first: read the repository and the planning tree before you ask the user.
 - Ask one question at a time, about the open decision with the largest effect on the criteria.
 - Run #brainstorm for a decision that is consequential and hard to reverse.
@@ -57,7 +58,9 @@ Key points
    - Give each criterion an ID, AC-01, AC-02 and so on. The same criterion keeps its ID in
      every revision. Never give a retired ID to another criterion.
    - Make each criterion a pass or fail check. A criterion that no test can check is not a criterion.
-   - Name the quality of a non-functional criterion, for example performance or security.
+   - Name the quality of a non-functional criterion by its ISO/IEC 25010:2023 name:
+     performance-efficiency, compatibility, interaction-capability, reliability, security,
+     maintainability, flexibility or safety. A functional criterion is functional-suitability.
 
 5. Name the formal components
    - Do this step when the criteria touch a component of one of three kinds: a state machine,
@@ -68,7 +71,13 @@ Key points
      revision.
    - For each formal component, write a Dafny model in <component>.dfy, in a module named
      <Component>Model. Put the state or data in datatypes. A state machine gets its initial
-     predicate Init and its next-state relation Next. Mark the model functions ghost.
+     predicate Init and its next-state relation Next. Mark the model functions and predicates
+     ghost, Init and Next among them.
+   - Write the model in the allowed subset of the formal-layer gate (exaix-go
+     docs/tooling.md, section Formal-layer gate). The file holds only the module
+     <Component>Model: no include, no import, no expect, no print, no {:extern} attribute,
+     and no form outside the subset, such as newtype, calc or assert ... by. A model outside
+     the subset fails make verify at #plan, and the fix is a new revision.
    - The model states what, never how. It names no Go symbol, file or test.
    - Prove each criterion as a lemma over Init and Next, or as an invariant that Init sets up
      and every Next step keeps. Add one witness lemma: a state that meets every state
@@ -96,8 +105,8 @@ Key points
    - Set the status ACCEPTED only when the owner accepts the revision.
 
 Specification sections (in this order)
-   1. Frontmatter: spec_id, revision, title, status (DRAFT, ACCEPTED or SUPERSEDED), owner,
-      created, supersedes (the path of the revision file it replaces, or none).
+   1. Frontmatter: spec_id, revision, title, status (DRAFT or ACCEPTED), owner, created,
+      supersedes (the path of the revision file it replaces, or none).
    2. Problem.
    3. Scope and exclusions.
    4. Decision ledger: ID, decision, reason, source, owner. Assumptions and PENDING USER DECISION
@@ -120,15 +129,19 @@ Where it lives
      file per formal component. They belong to the revision and are frozen with it: a change
      is a new revision with a new folder.
    - The revision digest is the SHA-256 of the sorted sha256sum lines of the revision file and
-     every file of its models folder, with paths relative to the specifications folder.
+     every file of its models folder, with paths relative to the specifications folder and no
+     "./" prefix. Compute it in the specifications folder with exactly this command; without a
+     models folder, the list holds only the revision file:
+       { sha256sum <slug>-r<N>.md; find <slug>-r<N>-formal -type f -exec sha256sum {} + 2>/dev/null; } | LC_ALL=C sort | sha256sum
 
 Revisions
    - Do not edit an ACCEPTED revision.
    - To change a Specification, write revision N+1 as a new file with the same spec_id. Set
      supersedes to the path of revision N, and keep the criteria IDs.
-   - When the owner accepts revision N+1, set revision N to SUPERSEDED. Change nothing else in it.
-   - The accepted head of a spec_id is its one ACCEPTED revision. #plan pins its spec_id,
-     its revision digest and the phase.
+   - When the owner accepts revision N+1, set its status to ACCEPTED. Do not change revision N:
+     a change to its file would change its digest and break every pin of it.
+   - The accepted head of a spec_id is the ACCEPTED revision that no other ACCEPTED revision
+     supersedes. #plan pins its spec_id, its revision digest and the phase.
    - A phase plan that was written from an older revision is stale. #plan writes it again.
 
 Handoff
@@ -140,7 +153,7 @@ Handoff
 Canonical prompt (short):
 "Specify {goal}. Read the evidence first, interview me one decision at a time, and write a
 Specification with EARS criteria, a decision ledger, risks, requirement cost and a sized phase
-list. No steps and no code names. Write nothing before I confirm."
+list. No steps and no Go code names. Write nothing before I confirm."
 
 Examples
 - "#specify a token budget for agent sessions"
@@ -155,7 +168,7 @@ Do / Don't
 - ✅ Read the fact before you ask the question.
 - ✅ Keep each criterion's ID across revisions. Never give a retired ID to another criterion.
 - ✅ State a PENDING USER DECISION instead of a guessed answer.
-- ❌ Write steps, symbols, signatures, line numbers or test names.
+- ❌ Write steps, Go symbols, signatures, line numbers or test names.
 - ❌ Ask two questions at once.
 - ❌ Edit code, skills or plans.
 ```

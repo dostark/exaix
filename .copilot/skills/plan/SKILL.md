@@ -225,10 +225,13 @@ Refine the goal into a formal planning document at `exaix-dev-docs/planning/phas
 
 Read the Specification for the phase first, when one exists. It lives in
 `exaix-dev-docs/planning/specifications/`, and #specify writes it. Use its accepted head:
-the one revision of its `spec_id` with status ACCEPTED. Record its `spec_id`, its
-revision digest and the phase in the plan. The #specify skill defines the revision digest over the
-revision file and its models folder. A new accepted revision makes the plan stale, and #plan
-writes it again. Stop and report when no revision is ACCEPTED or when two are.
+the revision of its `spec_id` with status ACCEPTED that no other ACCEPTED revision supersedes.
+Record its `spec_id`, its revision digest and the phase in the plan. The #specify skill gives the
+command for the revision digest over the revision file and its models folder. A new accepted
+revision makes the plan stale, and #plan writes it again. Stop and report when no revision is
+the head or when two are. Carry each component of the head's Formal components section into
+the plan: a formal component gets a contract with its abstract module and witnesses, and its
+model file from the revision's models folder is copied byte for byte.
 Also stop when a criterion of the phase depends on a PENDING USER DECISION. Take the head's
 scope, decisions and acceptance criteria IDs as settled input. Each step's Success
 Criteria name the criteria IDs that they prove. Reopen a Specification decision only

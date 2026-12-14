@@ -98,8 +98,9 @@ Then write these sections in this order:
 
 1. Problem: who has it, and the result they need.
 1. Scope and exclusions.
-1. Decision ledger: each decision with its ID, reason, source, and owner. Assumptions and
-   `PENDING USER DECISION` items follow.
+1. Decision ledger: each entry with its ID, its text, its status (`fact`, `decision`,
+   `assumption`, or `pending`), reason, source, and owner. A `pending` entry is a
+   `PENDING USER DECISION`.
 1. ADR candidates: only the tradeoffs that qualify (see above).
 1. Acceptance criteria: ID, EARS sentence, quality, and source decision.
 1. Risks: risk, effect, and mitigation.
@@ -107,9 +108,6 @@ Then write these sections in this order:
    what the alternative gives up.
 1. Phases: ID, title, dependencies, criteria IDs, and a size estimate.
 1. Open questions.
-
-The stored phase record keeps only each phase's ID and dependencies. The phase title, the
-criteria IDs, and the size are in the text only.
 
 Do not invent a Specification ID, a request ID, or the digest of an earlier revision. When the
 runtime stores the Specification as a record, the runtime sets them.
