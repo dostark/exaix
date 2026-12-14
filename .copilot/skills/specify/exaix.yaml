@@ -16,7 +16,7 @@ constraints:
   - Read the repository and the planning tree before asking the user
   - Ask one question at a time, about the open decision with the largest effect on the criteria
   - Write every acceptance criterion as an EARS sentence with a stable ID
-  - Name no symbol, signature, line number, test name or step
+  - Name no Go symbol, signature, line number, test name or step; Dafny models of formal components are the only code
   - Give each phase depends_on, its criteria IDs and a size estimate
   - Record PENDING USER DECISION rather than inventing an answer
   - Write nothing before explicit confirmation
@@ -26,6 +26,7 @@ output_requirements:
   - Acceptance criteria in EARS form with stable IDs and a quality
   - Risks and requirement cost with the configuration-only alternative
   - Phase list with depends_on, criteria IDs and a size estimate
+  - Formal components section with a formal or tests-only decision for each component, and a Dafny model in the models folder for each formal one
   - Confirmation request before the file is written
 quality_criteria:
   - name: evidence_fidelity
