@@ -10,7 +10,7 @@ scope: dev
 title: "Plan Skill (#plan)"
 description: Draft a new Phase Planning Document for a feature, refactor, or architectural change — follows Exaix standards for TDD, security, and traceability. Produces plans that are machine-convertible to dogfood requests (step-manifests for automated request extraction). Grounds any third-party service/provider integration in deep web research of the provider's real, current capability surface so integrations are first-class, not hacks.
 short_summary: "Draft grounded Exaix phase plans with balanced, testable steps, explicit acceptance criteria, production reachability, and dogfood manifests."
-version: "1.18.0"
+version: "1.19.0"
 topics: [
   "planning",
   "architecture",
@@ -561,6 +561,13 @@ Choose the step heading, a criterion, a planned-test line, or the manifest fence
   lost `step: N` lines by hand.
 - If the plan-step orchestrator already committed the submodule, roll back that commit first.
   Use `git -C exaix-dev-docs reset --soft HEAD~1`. Then restore and reapply as described in `#next-steps` step 26a.
+
+### Go-Phase Caller-Witness Handoff
+
+For Go phase plans (not TypeScript phases), follow `exaix-go/.agents/skills/plan/SKILL.md` and the
+`### Boundary Witness Evidence (Go Phases)` template in `exaix-dev-docs/planning/README.md` to
+attach reproducible compiled caller-witness evidence before first review. TypeScript-only plans
+remain unchanged and require no Go witness replays.
 
 ## Examples
 

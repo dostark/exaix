@@ -15,6 +15,7 @@ triggers:
 constraints:
   - When a Specification applies, require one accepted head and stop on pending decisions for this phase
   - For Go work only, intersect formal criteria with the phase and verify the pinned models
+  - For Go phases only, attach compiled caller-witness evidence per exaix-go/.agents/skills/plan/SKILL.md
   - "Follow Exaix TDD, security, and traceability standards"
   - Each step includes a step-manifest YAML block
   - Ground third-party integrations in deep web research
@@ -30,6 +31,7 @@ constraints:
 output_requirements:
   - Specification ID, revision digest and phase when applicable, with criteria linked to steps
   - For active Go formal criteria, map proofs, contracts, witnesses, refinements and independent adapter traces
+  - For Go phases only, compiled caller-witness evidence record per planning/README.md
   - Phase planning document with numbered steps
   - Step Workload Assessment with independently testable steps and bounded acceptance criteria
   - Step-manifest blocks for dogfood compatibility

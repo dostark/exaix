@@ -11,10 +11,11 @@ scope: dev
 title: "Remediate Plan Gaps Skill (#remediate-plan-gaps)"
 description: Consumes review-phase-plan gap findings and edits plan step definitions to close each gap — re-runs tests and bumps version
 short_summary: "Edits phase planning documents to close gaps identified by review-phase-plan, then re-runs tests and bumps the document version."
-version: "1.4.0"
+version: "1.5.0"
 topics: ["planning", "gap-analysis", "remediation", "tdd", "documentation"]
 qwen_skill: remediate-plan-gaps
 ---
+
 ```text
 Key points
 
@@ -200,6 +201,14 @@ introduces, so check each claim before you finalize.
 ### Phase 5 — Commit
 
 Use `#commit`. Type: `fix`. Fields: `what:`, `rationale:`, `tests:`, `who:`, `impact:`.
+
+### Triage Consumption and Go Handoff
+
+Start remediation from the independently adjudicated triage table (`accept`, `correct in place`,
+`defer with owner`, `reject`, `duplicate`, `split scope`), preserving reopened history and
+requiring fresh verification. Never set `READY_FOR_IMPLEMENTATION`; set `RE_REVIEW_REQUIRED` once
+all gaps close and hand off to an independent reviewer. For Go plans, follow
+`exaix-go/.agents/skills/remediate-plan-gaps/SKILL.md` for witness replay rules.
 
 ## Output Format
 

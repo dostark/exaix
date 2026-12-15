@@ -15,12 +15,13 @@ constraints:
   - Only close gaps explicitly opened by a Pre-Gap Analysis section
   - Do not add new analysis or scope-creep beyond named gaps
   - Do not edit source code files — only the planning document
-  - 'Work through gaps in severity order: Critical, Security, Feasibility, Testing, Conceptual'
+  - "Work through gaps in severity order: Critical, Security, Feasibility, Testing, Conceptual"
   - Re-run all planned tests after remediation
+  - Consume independent Direction 2 triage dispositions before editing; follow exaix-go/.agents/skills/remediate-plan-gaps/SKILL.md for Go phases
 output_requirements:
   - All named gaps resolved in the planning document
   - Document version bumped
-  - Status set to Ready for implementation when every gap is closed, otherwise to Gap Remediation In Progress
+  - Status set to RE_REVIEW_REQUIRED when every gap is closed (never READY), otherwise to GAP_REMEDIATION_IN_PROGRESS
   - Documentation update step added if interfaces/schemas changed
 quality_criteria:
   - name: scope_discipline

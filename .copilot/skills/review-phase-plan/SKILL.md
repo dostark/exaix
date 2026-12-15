@@ -10,7 +10,7 @@ scope: dev
 title: "Pre-Gap Analysis Skill (#review-phase-plan)"
 description: Pre-implementation gap analysis of a phase planning document — finds ambiguities, missing contracts, and security risks before coding starts
 short_summary: "Review a phase plan against source, security, tests, reachability, and step workload; identify overloaded steps and specify bounded splits."
-version: "1.14.0"
+version: "1.15.0"
 topics: [
   "planning",
   "gap-analysis",
@@ -681,6 +681,16 @@ edits = not closed.
 1. `deno run --allow-read --allow-write scripts/markdown_lint.ts exaix-dev-docs/planning/<doc>`.
    Re-ran `--fix`? Re-verify every `# step-manifest` yaml fence keeps `step: N` via
    `deno run --allow-read scripts/check_step_manifests.ts <doc>`.
+
+### Independent Blocker Triage and Go Handoff
+
+Record every proposed blocking finding in the Direction 2 triage table defined in
+`exaix-dev-docs/planning/README.md` with an independent adjudicator (never the remediator) using
+dispositions `accept`, `correct in place`, `defer with owner`, `reject`, `duplicate`, or
+`split scope`. Missing adjudicators, unsupported rejections, unowned deferrals, missing duplicate
+links, or missing scope baselines stay open; only a fresh independent review may score after
+remediation. For Go phase reviews, hand off caller-witness verification to
+`exaix-go/.agents/skills/review-phase-plan/SKILL.md`.
 
 ## Output format
 
