@@ -8,8 +8,8 @@ tools:
 scope: dev
 title: "Specification Skill (#specify)"
 description: Write a Specification, the pre-plan for one or more phases — problem, scope, decision ledger, EARS acceptance criteria with stable IDs, risks, requirement cost and a sized phase list, with no steps
-short_summary: "Turn a goal into a reviewable Specification through an evidence-first interview. It names no code and has no steps; #plan writes each phase plan from it."
-version: "1.4.0"
+short_summary: "Turn a goal into a reviewable Specification through an evidence-first interview. It has no steps. Only Dafny models may contain code. #plan writes each phase plan from it."
+version: "1.5.0"
 topics: ["specification", "requirements", "elicitation", "planning", "decisions"]
 qwen_skill: specify
 ---
@@ -50,14 +50,15 @@ Key points
 
 4. Write the acceptance criteria
    - Use one EARS pattern per criterion:
-     - Ubiquitous: "The <system> shall <response>."
-     - Event: "When <trigger>, the <system> shall <response>."
-     - State: "While <state>, the <system> shall <response>."
-     - Unwanted behavior: "If <condition>, then the <system> shall <response>."
-     - Optional feature: "Where <feature>, the <system> shall <response>."
+     - Ubiquitous: "THE <system> SHALL <response>."
+     - Event: "WHEN <trigger>, the <system> SHALL <response>."
+     - State: "WHILE <state>, the <system> SHALL <response>."
+     - Unwanted behavior: "IF <condition>, then the <system> SHALL <response>."
+     - Optional feature: "WHERE <feature>, the <system> SHALL <response>."
+   - Keep the leading keyword and SHALL uppercase before hashing. Preserve all other text.
    - Give each criterion an ID, AC-01, AC-02 and so on. The same criterion keeps its ID in
      every revision. Never give a retired ID to another criterion.
-   - Make each criterion a pass or fail check. A criterion that no test can check is not a criterion.
+   - Give each criterion a pass or fail check by test, gate or Dafny proof.
    - Name the quality of a non-functional criterion by its ISO/IEC 25010:2023 name:
      performance-efficiency, compatibility, interaction-capability, reliability, security,
      maintainability, flexibility or safety. A functional criterion is functional-suitability.
@@ -82,6 +83,11 @@ Key points
    - Prove each criterion as a lemma over Init and Next, or as an invariant that Init sets up
      and every Next step keeps. Add one witness lemma: a state that meets every state
      criterion. The witness shows only that the criteria are not vacuous.
+   - Exclude multisets throughout. Before acceptance, ask an independent reviewer to
+     derive an allowed trace and a forbidden trace from the criteria first. Check them
+     against the model and challenge one omitted condition. Record the traces and result.
+     For a persistent rule, prove an invariant over all steps. A one-step check can miss
+     cancellation followed by reset and completion. Resolve discrepancies before freezing.
    - Use Dafny 4.11.0 from the pinned toolchain image. Run dafny verify without
      --allow-warnings, then dafny audit. dafny audit exits 0 even when it reports a finding, so
      read its report. Stop on any warning or audit finding: a model has no approved finding.
@@ -130,9 +136,35 @@ Where it lives
      is a new revision with a new folder.
    - The revision digest is the SHA-256 of the sorted sha256sum lines of the revision file and
      every file of its models folder, with paths relative to the specifications folder and no
-     "./" prefix. Compute it in the specifications folder with exactly this command; without a
-     models folder, the list holds only the revision file:
-       { sha256sum <slug>-r<N>.md; find <slug>-r<N>-formal -type f -exec sha256sum {} + 2>/dev/null; } | LC_ALL=C sort | sha256sum
+     "./" prefix.
+     Run this in Bash with GNU tools from the specifications folder. Set rev to the
+     revision stem and models to all declared model basenames. Use models=() for none.
+     Stop on failure. Only an empty model list permits an absent folder.
+       (
+         set -uo pipefail
+         rev=example-r1
+         models=(Lifecycle.dfy)
+         dir=$rev-formal
+         files=("$rev.md")
+         [[ ! -L $dir ]] || exit 1
+         if [[ -e $dir ]]; then
+           [[ -d $dir && -r $dir && -x $dir ]] || exit 1
+           entries=$(find "$dir" -mindepth 1 -maxdepth 1 -printf x) || exit 1
+           (( ${#entries} == ${#models[@]} )) || exit 1
+         fi
+         for name in "${models[@]}"; do
+           [[ $name == *.dfy && $name != */* ]] || exit 1
+           for path in "${files[@]}"; do
+             [[ $path != "$dir/$name" ]] || exit 1
+           done
+           files+=("$dir/$name")
+         done
+         for path in "${files[@]}"; do
+           [[ -f $path && -r $path && ! -L $path ]] || exit 1
+         done
+         result=$(sha256sum -- "${files[@]}" | LC_ALL=C sort | sha256sum) || exit 1
+         printf '%s\n' "$result"
+       )
 
 Revisions
    - Do not edit an ACCEPTED revision.

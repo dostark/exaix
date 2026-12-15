@@ -15,7 +15,7 @@ triggers:
 constraints:
   - Read the repository and the planning tree before asking the user
   - Ask one question at a time, about the open decision with the largest effect on the criteria
-  - Write every acceptance criterion as an EARS sentence with a stable ID
+  - Write each EARS sentence with a stable ID, an uppercase leading keyword and uppercase SHALL before hashing
   - Name no Go symbol, signature, line number, test name or step; Dafny models of formal components are the only code
   - Give each phase depends_on, its criteria IDs and a size estimate
   - Record PENDING USER DECISION rather than inventing an answer
@@ -33,10 +33,10 @@ quality_criteria:
     description: Repository facts are read and cited before the user is asked
     weight: 25
   - name: criteria_quality
-    description: Every criterion is a testable EARS sentence with a stable ID
+    description: Each criterion has a stable ID and a check by test, gate or Dafny proof
     weight: 30
   - name: plan_independence
-    description: The Specification names no code and has no steps
+    description: The Specification contains only Dafny models as code and has no steps
     weight: 20
   - name: interaction_discipline
     description: One question at a time, no invented answers, no writes before confirmation

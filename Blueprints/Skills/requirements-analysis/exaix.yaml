@@ -10,7 +10,7 @@ constraints:
   - Write the specification before implementation, and state acceptance criteria that a later review can use as its rubric
   - Revise the specification before continuing the work when a requirement changes or proves infeasible
   - "Every requirement must be testable — if you cannot write a pass/fail check for it, it is not a requirement"
-  - Write each acceptance criterion as one EARS sentence with a stable ID
+  - Write each acceptance criterion as one EARS sentence with a stable ID and uppercase leading keyword and SHALL before hashing
   - Keep the same ID for the same criterion in every revision, and never give a retired ID to another criterion
   - Name no symbol, signature, line number, test name, or implementation step in the Specification
   - Separate functional requirements from non-functional constraints explicitly

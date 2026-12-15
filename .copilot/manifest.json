@@ -351,7 +351,7 @@
       "scope": "dev",
       "title": "Plan Skill (#plan)",
       "short_summary": "Draft grounded Exaix phase plans with balanced, testable steps, explicit acceptance criteria, production reachability, and dogfood manifests.",
-      "version": "1.16.0",
+      "version": "1.17.0",
       "topics": [
         "planning",
         "architecture",
@@ -465,8 +465,8 @@
       "agent": "general",
       "scope": "dev",
       "title": "Specification Skill (#specify)",
-      "short_summary": "Turn a goal into a reviewable Specification through an evidence-first interview. It names no code and has no steps; #plan writes each phase plan from it.",
-      "version": "1.4.0",
+      "short_summary": "Turn a goal into a reviewable Specification through an evidence-first interview. It has no steps. Only Dafny models may contain code. #plan writes each phase plan from it.",
+      "version": "1.5.0",
       "topics": [
         "specification",
         "requirements",

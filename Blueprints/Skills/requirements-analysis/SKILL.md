@@ -120,14 +120,14 @@ revision that it replaces. A plan written from an older revision is stale.
 
 ## Acceptance Criteria (EARS)
 
-Write each criterion as one EARS sentence:
+Use these EARS keywords before hashing. Preserve the actor, condition and response text.
 
 ```text
-Ubiquitous:        The [system] shall [response].
-Event:             When [trigger], the [system] shall [response].
-State:             While [state], the [system] shall [response].
-Unwanted behavior: If [condition], then the [system] shall [response].
-Optional feature:  Where [feature], the [system] shall [response].
+Ubiquitous:        THE [system] SHALL [response].
+Event:             WHEN [trigger], the [system] SHALL [response].
+State:             WHILE [state], the [system] SHALL [response].
+Unwanted behavior: IF [condition], then the [system] SHALL [response].
+Optional feature:  WHERE [feature], the [system] SHALL [response].
 ```
 
 Give each criterion an ID: AC-01, AC-02, and so on. The same criterion keeps its ID in every

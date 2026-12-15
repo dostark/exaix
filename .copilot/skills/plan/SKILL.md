@@ -10,7 +10,7 @@ scope: dev
 title: "Plan Skill (#plan)"
 description: Draft a new Phase Planning Document for a feature, refactor, or architectural change — follows Exaix standards for TDD, security, and traceability. Produces plans that are machine-convertible to dogfood requests (step-manifests for automated request extraction). Grounds any third-party service/provider integration in deep web research of the provider's real, current capability surface so integrations are first-class, not hacks.
 short_summary: "Draft grounded Exaix phase plans with balanced, testable steps, explicit acceptance criteria, production reachability, and dogfood manifests."
-version: "1.16.0"
+version: "1.17.0"
 topics: [
   "planning",
   "architecture",
@@ -229,9 +229,13 @@ the revision of its `spec_id` with status ACCEPTED that no other ACCEPTED revisi
 Record its `spec_id`, its revision digest and the phase in the plan. The #specify skill gives the
 command for the revision digest over the revision file and its models folder. A new accepted
 revision makes the plan stale, and #plan writes it again. Stop and report when no revision is
-the head or when two are. Carry each component of the head's Formal components section into
-the plan: a formal component gets a contract with its abstract module and witnesses, and its
-model file from the revision's models folder is copied byte for byte.
+the head or when two are.
+Intersect each formal component's criterion IDs with this phase's IDs. Use all IDs for a
+standalone Specification. Keep empty intersections as context only. For each nonempty set,
+copy or verify the pinned model byte for byte. Map each criterion to its lemma, contract,
+witness, refining step and adapter test. Recheck existing refinements in place. Review any
+changed contract and renew its evidence. Keep decisions in Dafny. Test conversion errors
+and replay the independent traces through both generated Go and the adapter.
 Also stop when a criterion of the phase depends on a PENDING USER DECISION. Take the head's
 scope, decisions and acceptance criteria IDs as settled input. Each step's Success
 Criteria name the criteria IDs that they prove. Reopen a Specification decision only
