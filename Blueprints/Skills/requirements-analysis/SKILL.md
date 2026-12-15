@@ -131,8 +131,11 @@ Optional feature:  WHERE [feature], the [system] SHALL [response].
 ```
 
 Give each criterion an ID: AC-01, AC-02, and so on. The same criterion keeps its ID in every
-revision. Never give a retired ID to another criterion. A non-functional criterion names its quality, for example performance, reliability, or
-security.
+revision. Never give a retired ID to another criterion. Use `functional-suitability` for a functional criterion.
+For a non-functional criterion use one ISO/IEC 25010:2023 quality from this list.
+Use `performance-efficiency`, `compatibility`, `interaction-capability`, `reliability`,
+`security`, `maintainability`, `flexibility` or `safety`. Put measurable targets in the
+criteria, constraints in scope, and assumptions and rationale in the decision ledger.
 
 ## User Story Format
 

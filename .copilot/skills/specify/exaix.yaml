@@ -26,7 +26,7 @@ output_requirements:
   - Acceptance criteria in EARS form with stable IDs and a quality
   - Risks and requirement cost with the configuration-only alternative
   - Phase list with depends_on, criteria IDs and a size estimate
-  - Formal components section with a formal or tests-only decision for each component, and a Dafny model in the models folder for each formal one
+  - For Go work, a Formal components section with a formal or tests-only decision for each component, and a Dafny model in the models folder for each formal one
   - Confirmation request before the file is written
 quality_criteria:
   - name: evidence_fidelity

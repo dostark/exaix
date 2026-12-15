@@ -25,11 +25,9 @@ constraints:
 output_requirements:
   - "A header with the Specification ID or unassigned, the revision, the status proposed, and the revision it replaces"
   - "A Specification with problem, scope, decision ledger, ADR candidates, acceptance criteria, risks, requirement cost, phases, and open questions"
-  - Acceptance criteria as EARS sentences with stable IDs
+  - EARS criteria with stable IDs, measurable targets, source decisions and the specified ISO/IEC 25010:2023 quality
   - Phase list with dependencies, criteria IDs, and a size estimate
-  - Success metrics with measurable targets
-  - Technical requirements with rationale
-  - Constraints and assumptions
+  - Constraints in scope and assumptions with reasons in the decision ledger
   - Agreed terms, concrete scenarios, decisions, rationale, dependencies, exclusions, and testable acceptance criteria
   - "For an unanswered material choice: one question, affected assumptions, unresolved criteria, and PENDING USER DECISION"
   - "After a later answer: an updated artifact that identifies the earlier record and revises dependent criteria"

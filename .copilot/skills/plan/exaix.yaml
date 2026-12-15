@@ -13,6 +13,8 @@ triggers:
     - planning
     - architecture
 constraints:
+  - When a Specification applies, require one accepted head and stop on pending decisions for this phase
+  - For Go work only, intersect formal criteria with the phase and verify the pinned models
   - "Follow Exaix TDD, security, and traceability standards"
   - Each step includes a step-manifest YAML block
   - Ground third-party integrations in deep web research
@@ -26,6 +28,8 @@ constraints:
   - Balance implementation workload and split overloaded steps before plan handoff
   - Documentation update step as final step
 output_requirements:
+  - Specification ID, revision digest and phase when applicable, with criteria linked to steps
+  - For active Go formal criteria, map proofs, contracts, witnesses, refinements and independent adapter traces
   - Phase planning document with numbered steps
   - Step Workload Assessment with independently testable steps and bounded acceptance criteria
   - Step-manifest blocks for dogfood compatibility
@@ -46,5 +50,6 @@ quality_criteria:
     description: Reachability Ledger tracks production-dead symbols
     weight: 30
 related_skills:
+  - specify
   - review-phase-plan
   - test-development

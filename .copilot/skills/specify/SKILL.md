@@ -9,7 +9,7 @@ scope: dev
 title: "Specification Skill (#specify)"
 description: Write a Specification, the pre-plan for one or more phases — problem, scope, decision ledger, EARS acceptance criteria with stable IDs, risks, requirement cost and a sized phase list, with no steps
 short_summary: "Turn a goal into a reviewable Specification through an evidence-first interview. It has no steps. Only Dafny models may contain code. #plan writes each phase plan from it."
-version: "1.5.0"
+version: "1.6.0"
 topics: ["specification", "requirements", "elicitation", "planning", "decisions"]
 qwen_skill: specify
 ---
@@ -64,7 +64,7 @@ Key points
      maintainability, flexibility or safety. A functional criterion is functional-suitability.
 
 5. Name the formal components
-   - Do this step when the criteria touch a component of one of three kinds: a state machine,
+   - Do this step only for Go work when the criteria touch a component of one of three kinds: a state machine,
      a security or authorization rule, or decision logic that other components trust.
    - List each such component. Record a decision for each: formal, with the criteria IDs that
      its proofs must cover, or tests only, with a reason. Ask the owner to confirm the list.
@@ -88,6 +88,17 @@ Key points
      against the model and challenge one omitted condition. Record the traces and result.
      For a persistent rule, prove an invariant over all steps. A one-step check can miss
      cancellation followed by reset and completion. Resolve discrepancies before freezing.
+     Model each required action and its allowed results. Specify how invalid actions
+     are refused and whether they preserve state.
+     Match the component folder exactly, including case. For lifecycle use lifecycle.dfy
+     and LifecycleModel. Start with these two declarations inside the model. Add the
+     criterion lemma, initial state and reachable witness before review.
+
+         datatype State = Open | Closed
+         ghost predicate Next(s: State, t: State) { s.Closed? ==> t.Closed? }
+
+     Use non-variant, unbounded type parameters (including characteristics such as T(==),
+     (0), (00) or (!new) when needed) and match them on both the method and its precondition.
    - Use Dafny 4.11.0 from the pinned toolchain image. Run dafny verify without
      --allow-warnings, then dafny audit. dafny audit exits 0 even when it reports a finding, so
      read its report. Stop on any warning or audit finding: a model has no approved finding.
@@ -122,7 +133,7 @@ Specification sections (in this order)
    7. Risks: risk, effect, mitigation.
    8. Requirement cost: requirement, package or tool, configuration-only alternative, what it gives up.
    9. Phases: ID, title, depends_on, criteria IDs, size estimate.
-   10. Formal components: each component of the three kinds, its kind, its decision (formal
+   10. Formal components for Go work: each component of the three kinds, its kind, its decision (formal
        with criteria IDs, or tests only with a reason) and, when formal, its model file path
        relative to the models folder.
    11. Open questions.
@@ -137,13 +148,16 @@ Where it lives
    - The revision digest is the SHA-256 of the sorted sha256sum lines of the revision file and
      every file of its models folder, with paths relative to the specifications folder and no
      "./" prefix.
-     Run this in Bash with GNU tools from the specifications folder. Set rev to the
-     revision stem and models to all declared model basenames. Use models=() for none.
-     Stop on failure. Only an empty model list permits an absent folder.
-       (
+     Define this Bash function once with GNU tools. From the specifications folder,
+     pass the revision stem and every declared model basename in exact case.
+     Use spec_revision_digest example-r1 lifecycle.dfy for the lifecycle component.
+     Use spec_revision_digest example-r1 for no models. Stop on failure.
+       spec_revision_digest() (
          set -uo pipefail
-         rev=example-r1
-         models=(Lifecycle.dfy)
+         [[ $# -ge 1 && $1 =~ ^[a-z0-9][a-z0-9-]*-r[1-9][0-9]*$ ]] || exit 1
+         rev=$1
+         shift
+         models=("$@")
          dir=$rev-formal
          files=("$rev.md")
          [[ ! -L $dir ]] || exit 1
