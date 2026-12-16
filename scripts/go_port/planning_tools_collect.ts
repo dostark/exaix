@@ -37,12 +37,22 @@ import { skillToContextEntry } from "../../packages/core/src/skills/skill_pins.t
 import { renderSkillEntry } from "../../packages/core/src/func/prompt_formatter.ts";
 import { buildNativeToolDefinitions } from "../../packages/execution/src/native_tool_turns.ts";
 import { PlanningToolLoop } from "../../packages/execution/src/planning_tool_loop.ts";
+import { RequestAnalyzer } from "../../packages/request/src/analysis/analyzer.ts";
+import { analyzeHeuristic } from "../../packages/request/src/analysis/heuristic.ts";
+import { LlmAnalyzer } from "../../packages/request/src/analysis/llm.ts";
+import { saveAnalysis } from "../../packages/request/src/analysis/persistence.ts";
+import { applyAnalysisToRequest } from "../../packages/request/src/common.ts";
+import { createOutputValidator } from "../../packages/tool-runtime/src/output_validator.ts";
+import { type IRequestAnalysis, RequestAnalysisCoreSchema } from "../../packages/schemas/src/request_analysis.ts";
+import { AnalysisMode, type EnhancedRequest } from "../../packages/core/src/types/request.ts";
+import type { IRequestAnalysisContext } from "../../packages/core/src/types/i_request_analyzer_service.ts";
 import { checkPortalOperationAllowed } from "../../packages/portal/src/portal_permissions.ts";
 import { buildOpenAiMessages } from "../../packages/ai/src/provider_common_utils.ts";
 import type { OpenAIResponse } from "../../packages/ai/src/provider_common_utils.ts";
 import type { IGenerateResult, IProviderToolCall } from "../../packages/ai/src/providers/common.ts";
 import type {
   IModelOptions,
+  IModelProvider,
   INativeConversationSnapshot,
   IProviderToolRound,
   IProviderTurn,
@@ -1613,6 +1623,621 @@ async function buildReadToolsFile(registry: ToolRegistry, fixtureRoot: string): 
   });
 }
 
+const ANALYSIS_FIXED_NOW = "2026-12-16T10:00:00.000Z";
+const ANALYSIS_FIXED_NOW_MS = Date.parse(ANALYSIS_FIXED_NOW);
+
+type TAnalysisReplyKind = "content" | "error";
+
+interface IAnalysisScriptedReply {
+  readonly kind: TAnalysisReplyKind;
+  readonly content?: string;
+  readonly message?: string;
+}
+
+interface IAnalysisCallRecord {
+  readonly prompt: string;
+  readonly options: {
+    readonly temperature: number | null;
+    readonly max_tokens: number | null;
+    readonly thinking: JSONValue;
+    readonly json_schema: boolean;
+  };
+}
+
+interface IAnalysisModeSpec {
+  readonly id: string;
+  readonly mode: string;
+  readonly actionability_threshold: number;
+  readonly text?: string;
+  readonly text_repeat?: { readonly char: string; readonly count: number; readonly suffix: string };
+  readonly context: { readonly agent_role?: string; readonly priority?: string };
+  readonly responses: readonly IAnalysisScriptedReply[];
+  readonly silent_provider?: boolean;
+}
+
+function analysisScriptedProvider(
+  replies: readonly IAnalysisScriptedReply[],
+): { provider: IModelProvider; calls: IAnalysisCallRecord[] } {
+  const calls: IAnalysisCallRecord[] = [];
+  const queue = replies.map((reply) => ({ ...reply }));
+  const provider: IModelProvider = {
+    id: "scripted-analysis",
+    generate: (
+      prompt: string,
+      options?: Opt<IModelOptions, Reason.OptionalInput>,
+    ): Promise<IGenerateResult> => {
+      calls.push({
+        prompt,
+        options: {
+          temperature: options?.temperature ?? null,
+          max_tokens: options?.max_tokens ?? null,
+          thinking: options?.thinking === undefined ? null : jsonClone(options.thinking),
+          json_schema: options?.jsonSchema !== undefined,
+        },
+      });
+      const reply = queue.shift();
+      if (!reply) return Promise.reject(new Error("scripted analysis provider has no reply"));
+      if (reply.kind === "error") return Promise.reject(new Error(reply.message ?? "provider error"));
+      return Promise.resolve({
+        content: reply.content ?? "",
+        usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+        model: "scripted-analysis",
+        provider: "scripted-analysis",
+        cost_usd: 0,
+      });
+    },
+  };
+  return { provider, calls };
+}
+
+function analysisModeOf(mode: string): AnalysisMode {
+  switch (mode) {
+    case "heuristic":
+      return AnalysisMode.HEURISTIC;
+    case "llm":
+      return AnalysisMode.LLM;
+    case "hybrid":
+      return AnalysisMode.HYBRID;
+    default:
+      throw new Error(`unknown analysis mode ${mode}`);
+  }
+}
+
+function analysisContextObject(context: { agent_role?: string; priority?: string }): IRequestAnalysisContext {
+  const out: IRequestAnalysisContext = {};
+  if (context.agent_role !== undefined) out.agentRole = context.agent_role;
+  if (context.priority !== undefined) out.priority = context.priority;
+  return out;
+}
+
+function validAnalysisCoreJson(overrides: Record<string, JSONValue> = {}): string {
+  return JSON.stringify({
+    goals: [{ description: "Implement the feature", explicit: true, priority: 1 }],
+    requirements: [{ description: "Add the unit tests", confidence: 0.9, type: "functional", explicit: true }],
+    constraints: ["No new dependencies"],
+    acceptanceCriteria: ["The tests pass"],
+    ambiguities: [],
+    actionabilityScore: 85,
+    complexity: "medium",
+    taskType: "feature",
+    tags: ["implement"],
+    referencedFiles: [],
+    ...overrides,
+  });
+}
+
+async function withFixedAnalysisClock<T>(fn: () => Promise<T>): Promise<T> {
+  const realNow = Date.now;
+  Date.now = () => ANALYSIS_FIXED_NOW_MS;
+  try {
+    return await fn();
+  } finally {
+    Date.now = realNow;
+  }
+}
+
+function fixedAnalysisResult<T>(value: T): T {
+  const cloned = JSON.parse(JSON.stringify(value)) as T & { metadata?: { analyzedAt?: string } };
+  if (cloned.metadata !== undefined) {
+    cloned.metadata.analyzedAt = ANALYSIS_FIXED_NOW;
+  }
+  return cloned;
+}
+
+function analysisHeuristicSnapshot(partial: Partial<IRequestAnalysis>, score: number): JSONValue {
+  return {
+    complexity: (partial.complexity ?? "") as JSONValue,
+    task_type: (partial.taskType ?? "") as JSONValue,
+    referenced_files: jsonClone(partial.referencedFiles ?? []),
+    ambiguities: jsonClone(partial.ambiguities ?? []),
+    tags: jsonClone(partial.tags ?? []),
+    constraints: jsonClone(partial.constraints ?? []),
+    actionability_score: score,
+  };
+}
+
+async function captureAnalysisPrompts(
+  text: string,
+  context: IRequestAnalysisContext,
+  firstReply: string,
+): Promise<{ analysis_prompt: string; review_prompt: string }> {
+  const { provider, calls } = analysisScriptedProvider([
+    { kind: "content", content: firstReply },
+    { kind: "content", content: firstReply },
+  ]);
+  const analyzer = new LlmAnalyzer(provider, createOutputValidator({ autoRepair: false }));
+  await analyzer.analyze(text, context);
+  if (calls.length < 2) throw new Error("prompt capture expected an analysis and a reviewer call");
+  return { analysis_prompt: calls[0].prompt, review_prompt: calls[1].prompt };
+}
+
+async function recordHeuristicReferenceCases(): Promise<JSONValue[]> {
+  const cases: ReadonlyArray<{ readonly id: string; readonly text: string }> = [
+    { id: "simple_bugfix", text: "Fix the login bug." },
+    { id: "verb_tie_keeps_kept_order", text: "New fix for the parser." },
+    { id: "longest_matching_verb_wins", text: "Add tests for the parser." },
+    { id: "refactor", text: "Refactor the authentication module." },
+    { id: "docs_and_file_ref", text: "Document `src/services/api.ts` in the README." },
+    { id: "analysis", text: "Investigate the failing job." },
+    { id: "feature", text: "Implement a webhook notification." },
+    { id: "unknown_task_type", text: "Ship the release." },
+    { id: "epic_keyword", text: "Phase 1: design. Phase 2: build." },
+    { id: "medium_by_bullets", text: "Plan the work:\n- one\n- two\n- three" },
+    {
+      id: "complex_by_bullets",
+      text:
+        "Plan the work:\n1. one\n2. two\n3. three\n4. four\n5. five\n6. six\n7. seven\n8. eight\n9. nine\n10. ten\n11. eleven",
+    },
+    { id: "complex_by_files", text: "Touch src/a/x.ts src/b/y.ts src/c/z.ts src/d/w.ts src/e/v.ts src/f/u.ts." },
+    { id: "questions_and_hedging", text: "Maybe perhaps possibly it should make that? What? Why?" },
+    {
+      id: "file_refs_and_domains",
+      text: "Update `src/services/foo.ts`, src/schemas/bar.ts and src/shared/schemas/baz.ts.",
+    },
+    { id: "empty", text: "" },
+  ];
+  const out: JSONValue[] = [];
+  for (const testCase of cases) {
+    const partial = analyzeHeuristic(testCase.text);
+    const complete = await new RequestAnalyzer({ mode: AnalysisMode.HEURISTIC }).analyze(testCase.text);
+    out.push({
+      id: testCase.id,
+      text: testCase.text,
+      expected: analysisHeuristicSnapshot(partial, complete.actionabilityScore),
+    });
+  }
+  return out;
+}
+
+function buildFileReferenceCases(): JSONValue[] {
+  const cases: ReadonlyArray<{ readonly id: string; readonly text: string }> = [
+    { id: "adjacent_refs_keep_leading_space_boundary", text: "src/a.ts src/b.ts" },
+    { id: "punctuation_and_quotes", text: "Open (src/a.ts), 'src/b.ts' and \"src/c.ts\"!" },
+    { id: "line_start_and_end_of_line", text: "first line\nsrc/a.ts\ntrailing text" },
+    { id: "reject_unterminated_lookahead", text: "src/a.tsX and src/b.ts-" },
+    { id: "normalize_schema_prefixes", text: "src/shared/schemas/a.ts src/schemas/b.ts other/c.ts" },
+    { id: "duplicates_keep_first_order", text: "src/a.ts then src/a.ts and src/b.ts" },
+  ];
+  return cases.map((testCase) => ({
+    id: testCase.id,
+    text: testCase.text,
+    expected: jsonClone(analyzeHeuristic(testCase.text).referencedFiles ?? []),
+  }));
+}
+
+function buildParseAnalysisCases(): JSONValue[] {
+  const cases: ReadonlyArray<{ readonly id: string; readonly content: string }> = [
+    { id: "valid_full", content: validAnalysisCoreJson() },
+    {
+      id: "valid_defaults_and_unknown_members",
+      content: JSON.stringify({
+        goals: [{ description: "Goal", explicit: true, priority: 1 }],
+        requirements: [{ description: "Req", confidence: 0.5 }],
+        constraints: [],
+        acceptanceCriteria: [],
+        ambiguities: [{ description: "Unclear", impact: "medium" }],
+        actionabilityScore: 60,
+        complexity: "simple",
+        taskType: "test",
+        tags: [],
+        referencedFiles: [],
+        extra: "stripped",
+      }),
+    },
+    { id: "invalid_json", content: "not json" },
+    {
+      id: "invalid_schema",
+      content: JSON.stringify({ ...JSON.parse(validAnalysisCoreJson()), actionabilityScore: 101 }),
+    },
+  ];
+  return cases.map((testCase) => {
+    let ok = false;
+    let expected = "";
+    try {
+      const parsed = RequestAnalysisCoreSchema.safeParse(JSON.parse(testCase.content.trim()));
+      if (parsed.success) {
+        ok = true;
+        expected = JSON.stringify(parsed.data, null, 2);
+      }
+    } catch {
+      ok = false;
+    }
+    return { id: testCase.id, content: testCase.content, ok, expected_json: expected };
+  });
+}
+
+async function buildPromptContextCases(): Promise<JSONValue[]> {
+  const firstReply = validAnalysisCoreJson();
+  const withRole = await captureAnalysisPrompts(
+    "Implement the cache layer in src/services/cache.ts.",
+    { agentRole: "coder", priority: "high" },
+    firstReply,
+  );
+  const empty = await captureAnalysisPrompts("Fix the bug.", {}, firstReply);
+  const memoryText = "Known project files: src/memory.ts\nPrefer concise plans.";
+  const withoutMemory = await captureAnalysisPrompts(
+    "Implement the cache layer in src/services/cache.ts.",
+    { agentRole: "coder", priority: "normal" },
+    firstReply,
+  );
+  const memory: EnhancedRequest = {
+    originalRequest: "Implement the cache layer in src/services/cache.ts.",
+    memories: [],
+    memoryContext: memoryText,
+    metadata: { memoriesRetrieved: 0, searchTime: 0 },
+  };
+  const withMemory = await captureAnalysisPrompts(
+    "Implement the cache layer in src/services/cache.ts.",
+    { agentRole: "coder", priority: "normal", memories: memory },
+    firstReply,
+  );
+  return [
+    {
+      id: "agent_role_and_priority",
+      text: "Implement the cache layer in src/services/cache.ts.",
+      context: { agent_role: "coder", priority: "high" },
+      first_reply: firstReply,
+      expected: jsonClone(withRole),
+    },
+    {
+      id: "empty_context",
+      text: "Fix the bug.",
+      context: {},
+      first_reply: firstReply,
+      expected: jsonClone(empty),
+    },
+    {
+      id: "memory_deferred",
+      text: "Implement the cache layer in src/services/cache.ts.",
+      context: { agent_role: "coder", priority: "normal" },
+      memory_text: memoryText,
+      first_reply: firstReply,
+      expected: jsonClone(withoutMemory),
+      kept_with_memory: jsonClone(withMemory),
+      divergence: "The kept prompts include session memory; Go defers the memory text in Phase 263.",
+    },
+  ];
+}
+
+async function buildFallbackCases(): Promise<JSONValue[]> {
+  const cases: ReadonlyArray<{ readonly id: string; readonly text: string }> = [
+    { id: "short_request", text: "Add caching." },
+    {
+      id: "long_request",
+      text: "Implement the cache layer and update every caller across the repository with tests and documentation.",
+    },
+  ];
+  const out: JSONValue[] = [];
+  for (const testCase of cases) {
+    const { provider } = analysisScriptedProvider([{ kind: "error", message: "network error" }]);
+    const analyzer = new LlmAnalyzer(provider as never, createOutputValidator({ autoRepair: false }) as never);
+    const result = fixedAnalysisResult(await analyzer.analyze(testCase.text, {} as never));
+    out.push({ id: testCase.id, text: testCase.text, expected_json: JSON.stringify(result, null, 2) });
+  }
+  return out;
+}
+
+async function buildCompleteAnalysisCases(): Promise<JSONValue[]> {
+  const cases: ReadonlyArray<{ readonly id: string; readonly text: string }> = [
+    { id: "simple_goal_fallback", text: "Implement the login page with tests." },
+    { id: "frontmatter_heading_skipped", text: "---\n# Heading\n\nImplement the cache layer.\n" },
+    { id: "low_actionability", text: "Phase 1: maybe fix the thing? It should work? Could add tests?" },
+    { id: "empty", text: "" },
+  ];
+  const out: JSONValue[] = [];
+  for (const testCase of cases) {
+    const analyzer = new RequestAnalyzer({ mode: AnalysisMode.HEURISTIC });
+    const result = fixedAnalysisResult(await analyzer.analyze(testCase.text));
+    out.push({ id: testCase.id, text: testCase.text, expected_json: JSON.stringify(result, null, 2) });
+  }
+  return out;
+}
+
+async function buildMergeFileRefCases(): Promise<JSONValue[]> {
+  const cases: ReadonlyArray<{ readonly id: string; readonly text: string; readonly llmFiles: string[] }> = [
+    { id: "merge_keeps_both", text: "Implement caching in src/services/cache.ts.", llmFiles: ["tests/llm.ts"] },
+    {
+      id: "merge_deduplicates",
+      text: "Implement caching in src/services/cache.ts.",
+      llmFiles: ["src/services/cache.ts"],
+    },
+  ];
+  const out: JSONValue[] = [];
+  for (const testCase of cases) {
+    const reply = validAnalysisCoreJson({ referencedFiles: jsonClone(testCase.llmFiles) });
+    const { provider } = analysisScriptedProvider([
+      { kind: "content", content: reply },
+      { kind: "content", content: reply },
+    ]);
+    const analyzer = new RequestAnalyzer(
+      { mode: AnalysisMode.LLM },
+      provider,
+      createOutputValidator({ autoRepair: false }),
+    );
+    const result = await analyzer.analyze(testCase.text, {});
+    const heuristic = analyzeHeuristic(testCase.text);
+    out.push({
+      id: testCase.id,
+      text: testCase.text,
+      llm_referenced_files: jsonClone(testCase.llmFiles),
+      heuristic_referenced_files: jsonClone(heuristic.referencedFiles ?? []),
+      expected_referenced_files: jsonClone(result.referencedFiles),
+    });
+  }
+  return out;
+}
+
+async function buildSaveAnalysisFixture(scratch: string): Promise<JSONValue> {
+  const reply = validAnalysisCoreJson({
+    goals: [{ description: "Implement caching", explicit: true, priority: 1 }],
+    ambiguities: [{
+      description: "Cache scope unclear",
+      impact: "medium",
+      interpretations: ["per-request"],
+      clarificationQuestion: "Should the cache be shared?",
+    }],
+    actionabilityScore: 80,
+    complexity: "medium",
+    taskType: "feature",
+    tags: ["implement", "cache"],
+    referencedFiles: ["src/cache.ts"],
+  });
+  const { provider } = analysisScriptedProvider([
+    { kind: "content", content: reply },
+    { kind: "content", content: reply },
+  ]);
+  const analyzer = new RequestAnalyzer(
+    { mode: AnalysisMode.LLM },
+    provider,
+    createOutputValidator({ autoRepair: false }),
+  );
+  const result = fixedAnalysisResult(await analyzer.analyze("Implement caching in src/cache.ts.", {}));
+  const requestPath = join(scratch, "saved-analysis.md");
+  await saveAnalysis(requestPath, result);
+  const saved = await Deno.readTextFile(join(scratch, "saved-analysis_analysis.json"));
+  return { analysis: jsonClone(result), expected_json: saved };
+}
+
+interface IAnalysisRequestProbe {
+  readonly text: string;
+  tags?: string[];
+  taskType?: string;
+  filePaths?: string[];
+  readonly context: { analysis?: IRequestAnalysis };
+}
+
+async function buildApplyAnalysisCases(): Promise<JSONValue[]> {
+  const specs: ReadonlyArray<{
+    readonly id: string;
+    readonly text: string;
+    readonly tags: string[];
+    readonly task_type: string;
+    readonly file_paths: string[];
+  }> = [
+    {
+      id: "union_frontmatter_and_analysis_tags",
+      text: "Implement the login feature in src/app/login.ts.",
+      tags: ["frontend"],
+      task_type: "",
+      file_paths: ["old.ts"],
+    },
+    {
+      id: "deduplicate_existing_tags",
+      text: "Refactor the cache in src/services/cache.ts.",
+      tags: ["refactor", "existing"],
+      task_type: "feature",
+      file_paths: [],
+    },
+  ];
+  const out: JSONValue[] = [];
+  for (const spec of specs) {
+    const analyzer = new RequestAnalyzer({ mode: AnalysisMode.HEURISTIC });
+    const analysis = fixedAnalysisResult(await analyzer.analyze(spec.text));
+    const request: IAnalysisRequestProbe = {
+      text: spec.text,
+      tags: [...spec.tags],
+      taskType: spec.task_type,
+      filePaths: [...spec.file_paths],
+      context: {},
+    };
+    applyAnalysisToRequest(request as never, analysis);
+    out.push({
+      id: spec.id,
+      request: {
+        text: spec.text,
+        tags: jsonClone(spec.tags),
+        task_type: spec.task_type,
+        file_paths: jsonClone(spec.file_paths),
+      },
+      analysis_json: JSON.stringify(analysis, null, 2),
+      expected: {
+        tags: jsonClone(request.tags ?? []),
+        task_type: request.taskType ?? "",
+        file_paths: jsonClone(request.filePaths ?? []),
+      },
+    });
+  }
+  return out;
+}
+
+function modeFixtureText(spec: IAnalysisModeSpec): string {
+  if (spec.text !== undefined) return spec.text;
+  if (!spec.text_repeat) throw new Error(`${spec.id}: text or text_repeat is required`);
+  return `${spec.text_repeat.char.repeat(spec.text_repeat.count)}${spec.text_repeat.suffix}`;
+}
+
+async function recordAnalysisModeCase(spec: IAnalysisModeSpec): Promise<JSONValue> {
+  const text = modeFixtureText(spec);
+  const context = analysisContextObject(spec.context);
+  let provider: IModelProvider;
+  let calls: IAnalysisCallRecord[] = [];
+  if (spec.silent_provider) {
+    provider = {
+      id: "silent",
+      generate: () => Promise.reject(new Error("provider error")),
+    };
+  } else {
+    const scripted = analysisScriptedProvider(spec.responses);
+    provider = scripted.provider;
+    calls = scripted.calls;
+  }
+  const analyzer = new RequestAnalyzer(
+    { mode: analysisModeOf(spec.mode), actionabilityThreshold: spec.actionability_threshold },
+    provider,
+    createOutputValidator({ autoRepair: false }),
+  );
+  const result = fixedAnalysisResult(await analyzer.analyze(text, context));
+  const out: Record<string, JSONValue> = {
+    id: spec.id,
+    mode: spec.mode,
+    actionability_threshold: spec.actionability_threshold,
+    context: jsonClone(spec.context),
+    responses: jsonClone(spec.responses),
+    expected_json: JSON.stringify(result, null, 2),
+    calls: jsonClone(calls),
+  };
+  if (spec.text !== undefined) out.text = spec.text;
+  else out.text_repeat = jsonClone(spec.text_repeat!);
+  if (spec.silent_provider) {
+    out.divergence = "Go refuses a prompt above leaf.MaxPlanningPromptBytes before provider send; kept calls generate.";
+  }
+  return out;
+}
+
+async function buildRequestAnalysisFile(scratch: string): Promise<IRecordedFile> {
+  return await withFixedAnalysisClock(async () => {
+    const heuristic = await recordHeuristicReferenceCases();
+    const parseAnalysis = buildParseAnalysisCases();
+    const prompts = await buildPromptContextCases();
+    const fallback = await buildFallbackCases();
+    const complete = await buildCompleteAnalysisCases();
+    const mergeFileRefs = await buildMergeFileRefCases();
+    const saveAnalysisFixture = await buildSaveAnalysisFixture(scratch);
+    const applyAnalysis = await buildApplyAnalysisCases();
+
+    const validFirst = validAnalysisCoreJson();
+    const reviewerReply = validAnalysisCoreJson({
+      goals: [{ description: "Refined goal from reviewer", explicit: true, priority: 1 }],
+      actionabilityScore: 80,
+      complexity: "medium",
+      taskType: "refactor",
+      tags: ["refactor"],
+      referencedFiles: ["tests/reviewer.ts"],
+    });
+    const modeSpecs: readonly IAnalysisModeSpec[] = [
+      {
+        id: "heuristic_mode",
+        mode: "heuristic",
+        actionability_threshold: 60,
+        text: "Refactor the cache service in src/services/cache.ts.",
+        context: { agent_role: "coder", priority: "high" },
+        responses: [],
+      },
+      {
+        id: "llm_valid_with_reviewer",
+        mode: "llm",
+        actionability_threshold: 60,
+        text: "Implement caching in src/services/cache.ts.",
+        context: { priority: "normal" },
+        responses: [{ kind: "content", content: validFirst }, { kind: "content", content: reviewerReply }],
+      },
+      {
+        id: "llm_valid_invalid_reviewer",
+        mode: "llm",
+        actionability_threshold: 60,
+        text: "Implement caching in src/services/cache.ts.",
+        context: {},
+        responses: [{ kind: "content", content: validFirst }, { kind: "content", content: "not json" }],
+      },
+      {
+        id: "llm_valid_failed_reviewer",
+        mode: "llm",
+        actionability_threshold: 60,
+        text: "Implement caching in src/services/cache.ts.",
+        context: {},
+        responses: [{ kind: "content", content: validFirst }, { kind: "error", message: "reviewer failed" }],
+      },
+      {
+        id: "llm_invalid_first_reply",
+        mode: "llm",
+        actionability_threshold: 60,
+        text: "Implement caching in src/services/cache.ts.",
+        context: {},
+        responses: [{ kind: "content", content: "not json" }],
+      },
+      {
+        id: "llm_provider_error",
+        mode: "llm",
+        actionability_threshold: 60,
+        text: "Implement caching in src/services/cache.ts.",
+        context: {},
+        responses: [{ kind: "error", message: "network error" }],
+      },
+      {
+        id: "hybrid_above_threshold",
+        mode: "hybrid",
+        actionability_threshold: 60,
+        text: "Fix the parser in src/parser.ts.",
+        context: {},
+        responses: [],
+      },
+      {
+        id: "hybrid_below_threshold_llm",
+        mode: "hybrid",
+        actionability_threshold: 60,
+        text: "Phase 1: maybe fix the thing? It should work? Could add tests?",
+        context: { agent_role: "coder", priority: "critical" },
+        responses: [{ kind: "content", content: validFirst }, { kind: "content", content: reviewerReply }],
+      },
+      {
+        id: "llm_prompt_too_large",
+        mode: "llm",
+        actionability_threshold: 60,
+        text_repeat: { char: "x", count: 262200, suffix: " implement" },
+        context: {},
+        responses: [],
+        silent_provider: true,
+      },
+    ];
+    const modes: JSONValue[] = [];
+    for (const spec of modeSpecs) modes.push(await recordAnalysisModeCase(spec));
+
+    return header("request_analysis.json", {
+      fixed_now: ANALYSIS_FIXED_NOW,
+      heuristic,
+      file_references: buildFileReferenceCases(),
+      parse_analysis: parseAnalysis,
+      prompts,
+      fallback,
+      complete,
+      merge_file_refs: mergeFileRefs,
+      save_analysis: saveAnalysisFixture,
+      apply_analysis: applyAnalysis,
+      modes,
+    });
+  });
+}
+
 async function main(): Promise<void> {
   registerProviders();
   const scratch = Deno.env.get("TMPDIR");
@@ -1643,6 +2268,7 @@ async function main(): Promise<void> {
     await buildMockToolCallsFile(scratch),
     await buildReadToolsFile(registry, fixtureRoot),
     await buildSkillMatchFile(scratch),
+    await buildRequestAnalysisFile(scratch),
   ];
   await Deno.stdout.write(new TextEncoder().encode(JSON.stringify(files)));
 }
