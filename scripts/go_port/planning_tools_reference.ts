@@ -17,6 +17,7 @@ export const PLANNING_TOOLS_GROUPS: readonly string[] = [
   "compatible_chat_tools.json",
   "mock_tool_calls.json",
   "read_tools.json",
+  "skill_match.json",
 ];
 
 const RECORDER: IL0ReferenceRecorder = {

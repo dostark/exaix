@@ -8,7 +8,18 @@
  */
 import { expandGlob } from "@std/fs";
 import { join, relative } from "@std/path";
-import { MockStrategy, PortalOperation, ProviderType, ToolName, ToolsRoundLoop, ToolsRoundMode } from "@exaix/core";
+import { stringify as stringifyYaml } from "@std/yaml";
+import {
+  MemoryScope,
+  MockStrategy,
+  PortalOperation,
+  ProviderType,
+  SkillMatchSource,
+  SkillRootKind,
+  ToolName,
+  ToolsRoundLoop,
+  ToolsRoundMode,
+} from "@exaix/core";
 import type { ILogEvent, IToolResult, JSONValue, LogMetadata, Opt, Reason } from "@exaix/core/types";
 import type { IEventLogger } from "@exaix/core/logger";
 import { AiTokenEstimatorTokenizer } from "../../packages/core/src/func/tokenizer.ts";
@@ -19,6 +30,11 @@ import { readOnlyEditorTools } from "../../packages/tool-runtime/src/tool_schema
 import { canonicalizeForRegistry } from "../../packages/tool-runtime/src/tool_call_canonicalizer.ts";
 import { ToolRegistry } from "../../packages/tool-runtime/src/tool_registry.ts";
 import { resolveEffectiveSkillTools } from "../../packages/execution/src/skill_tools_derivation.ts";
+import { extractKeywords } from "../../packages/core/src/skills/text_utils.ts";
+import { parseSkillSnapshot } from "../../packages/core/src/skills/skill_snapshot.ts";
+import { SkillsService } from "../../packages/core/src/skills/skills.ts";
+import { skillToContextEntry } from "../../packages/core/src/skills/skill_pins.ts";
+import { renderSkillEntry } from "../../packages/core/src/func/prompt_formatter.ts";
 import { buildNativeToolDefinitions } from "../../packages/execution/src/native_tool_turns.ts";
 import { PlanningToolLoop } from "../../packages/execution/src/planning_tool_loop.ts";
 import { checkPortalOperationAllowed } from "../../packages/portal/src/portal_permissions.ts";
@@ -1009,6 +1025,483 @@ async function buildMockToolCallsFile(scratch: string): Promise<IRecordedFile> {
   });
 }
 
+const SKILL_MATCH_DEFAULTS = {
+  max_per_request: 5,
+  match_threshold: 0.3,
+  keyword_match_saturation: 2,
+  context_budget_chars: 32000,
+  fallback_min_word_chars: 4,
+  fallback_max_keywords: 32,
+};
+
+const SKILL_MATCH_CONTEXT = {
+  portal: null,
+  traceId: "00000000-0000-4000-8000-000000000263",
+  requestId: null,
+  flowId: null,
+  flowStepId: null,
+  agentRole: "system",
+  configGeneration: "static",
+};
+
+interface ISkillMatchSeed {
+  readonly name: string;
+  readonly title?: string;
+  readonly description: string;
+  readonly instructions: string;
+  readonly triggers?: {
+    readonly keywords?: string[];
+    readonly task_types?: string[];
+    readonly file_patterns?: string[];
+    readonly tags?: string[];
+  };
+}
+
+interface ISkillMatchSettings {
+  readonly max_per_request: number;
+  readonly match_threshold: number;
+  readonly keyword_match_saturation: number;
+  readonly context_budget_chars: number;
+  readonly fallback_min_word_chars: number;
+  readonly fallback_max_keywords: number;
+}
+
+interface ISkillMatchCase {
+  readonly id: string;
+  readonly skills: readonly ISkillMatchSeed[];
+  readonly settings: Partial<ISkillMatchSettings>;
+  readonly request: {
+    readonly text: string;
+    readonly tags?: string[];
+    readonly task_type?: string;
+    readonly file_paths?: string[];
+  };
+}
+
+const SKILL_MATCH_CASES: readonly ISkillMatchCase[] = [
+  {
+    id: "keyword_saturation_and_order",
+    skills: [
+      {
+        name: "alpha-skill",
+        description: "Alpha skill",
+        instructions: "Use alpha carefully.",
+        triggers: { keywords: ["alpha", "beta"] },
+      },
+      {
+        name: "beta-skill",
+        description: "Beta skill",
+        instructions: "Use beta carefully.",
+        triggers: { keywords: ["alpha", "gamma"] },
+      },
+    ],
+    settings: {},
+    request: { text: "Implement the alpha workflow" },
+  },
+  {
+    id: "task_file_tag_and_body_scores",
+    skills: [
+      {
+        name: "all-channels",
+        description: "Matches every trigger field",
+        instructions: "Follow all channels.",
+        triggers: {
+          keywords: ["migration", "schema"],
+          task_types: ["feature"],
+          file_patterns: ["*.go", "src/**/*.ts"],
+          tags: ["database"],
+        },
+      },
+      {
+        name: "file-pattern-suffix",
+        description: "Matches a suffix pattern only",
+        instructions: "Check suffix patterns.",
+        triggers: { file_patterns: ["*.ts"] },
+      },
+      {
+        name: "tag-only",
+        description: "Matches a tag only",
+        instructions: "Check tags.",
+        triggers: { tags: ["database"] },
+      },
+    ],
+    settings: {},
+    request: {
+      text: "Plan a schema migration for the database layer",
+      tags: ["database"],
+      task_type: "feature",
+      file_paths: ["src/alpha.ts", "internal/main.go"],
+    },
+  },
+  {
+    id: "threshold_filters_weak_match",
+    skills: [
+      {
+        name: "weak-match",
+        description: "One keyword out of two and an unmatched task type",
+        instructions: "Weakly matches.",
+        triggers: { keywords: ["alpha", "beta"], task_types: ["feature"] },
+      },
+    ],
+    settings: { match_threshold: 0.35 },
+    request: { text: "alpha only", task_type: "bugfix" },
+  },
+  {
+    id: "threshold_accepts_weak_match",
+    skills: [
+      {
+        name: "weak-match",
+        description: "One keyword out of two and an unmatched task type",
+        instructions: "Weakly matches.",
+        triggers: { keywords: ["alpha", "beta"], task_types: ["feature"] },
+      },
+    ],
+    settings: { match_threshold: 0.1 },
+    request: { text: "alpha only", task_type: "bugfix" },
+  },
+  {
+    id: "confidence_ties_keep_catalog_order",
+    skills: [
+      {
+        name: "tie-c",
+        description: "Third tie",
+        instructions: "Third tie.",
+        triggers: { tags: ["tie"] },
+      },
+      {
+        name: "tie-a",
+        description: "First tie",
+        instructions: "First tie.",
+        triggers: { tags: ["tie"] },
+      },
+      {
+        name: "tie-b",
+        description: "Second tie",
+        instructions: "Second tie.",
+        triggers: { tags: ["tie"] },
+      },
+    ],
+    settings: {},
+    request: { text: "no matching keyword here", tags: ["tie"] },
+  },
+  {
+    id: "max_per_request_cut",
+    skills: [
+      {
+        name: "cut-a",
+        description: "First cut",
+        instructions: "First cut.",
+        triggers: { tags: ["cut"] },
+      },
+      {
+        name: "cut-b",
+        description: "Second cut",
+        instructions: "Second cut.",
+        triggers: { tags: ["cut"] },
+      },
+      {
+        name: "cut-c",
+        description: "Third cut",
+        instructions: "Third cut.",
+        triggers: { tags: ["cut"] },
+      },
+    ],
+    settings: { max_per_request: 2 },
+    request: { text: "no matching keyword here", tags: ["cut"] },
+  },
+  {
+    id: "context_budget_skips_large_match",
+    skills: [
+      {
+        name: "oversized-first",
+        description: "Ranks first but cannot fit the budget",
+        instructions: "x".repeat(2500),
+        triggers: { tags: ["budget-probe"] },
+      },
+      {
+        name: "small-second",
+        description: "Ranks lower but fits the budget",
+        instructions: "A short instruction block that fits comfortably.",
+        triggers: { tags: ["budget-probe"], file_patterns: ["*.no-such-extension"] },
+      },
+    ],
+    settings: { context_budget_chars: 2000 },
+    request: { text: "budgetprobe", tags: ["budget-probe"] },
+  },
+  {
+    id: "zero_matches_journal",
+    skills: [
+      {
+        name: "no-match",
+        description: "Unrelated skill",
+        instructions: "Nothing matches.",
+        triggers: { keywords: ["unrelated"], tags: ["other"] },
+      },
+    ],
+    settings: {},
+    request: { text: "completely different words", tags: ["absent"] },
+  },
+  {
+    id: "fallback_description_match",
+    skills: [
+      {
+        name: "changelog-writer",
+        description: "Compose changelog entries from merged commits",
+        instructions: "Write the changelog from merged commits.",
+      },
+    ],
+    settings: {},
+    request: { text: "Draft changelog for the merged commits" },
+  },
+  {
+    id: "explicit_empty_triggers_do_not_match",
+    skills: [
+      {
+        name: "explicit-empty",
+        description: "Compose changelog entries from merged commits",
+        instructions: "Never matches without authored keywords.",
+        triggers: {},
+      },
+    ],
+    settings: {},
+    request: { text: "Draft changelog for the merged commits" },
+  },
+];
+
+async function writeSkillMatchSeed(root: string, seed: ISkillMatchSeed): Promise<void> {
+  const dir = join(root, seed.name);
+  await Deno.mkdir(dir, { recursive: true });
+  await Deno.writeTextFile(
+    join(dir, "SKILL.md"),
+    `---\nname: ${seed.name}\ndescription: ${JSON.stringify(seed.description)}\n---\n${seed.instructions}\n`,
+  );
+  if (seed.triggers !== undefined || seed.title !== undefined) {
+    const sidecar: Record<string, JSONValue> = {};
+    if (seed.title !== undefined) sidecar.title = seed.title;
+    if (seed.triggers !== undefined) sidecar.triggers = jsonClone(seed.triggers);
+    await Deno.writeTextFile(join(dir, "exaix.yaml"), stringifyYaml(sidecar));
+  }
+}
+
+function effectiveSkillMatchSettings(
+  overrides: Partial<ISkillMatchSettings>,
+): ISkillMatchSettings {
+  return { ...SKILL_MATCH_DEFAULTS, ...overrides };
+}
+
+async function recordSkillMatchCase(
+  scratch: string,
+  matchCase: ISkillMatchCase,
+): Promise<JSONValue> {
+  const settings = effectiveSkillMatchSettings(matchCase.settings);
+  const dir = join(scratch, `skill-match-${matchCase.id}`);
+  await Deno.mkdir(dir, { recursive: true });
+  for (const seed of matchCase.skills) await writeSkillMatchSeed(dir, seed);
+  const rows: IJournalRow[] = [];
+  const service = new SkillsService(
+    { blueprintSkillsDir: dir },
+    undefined as never,
+    {
+      maxSkillsPerRequest: settings.max_per_request,
+      matchThreshold: settings.match_threshold,
+      keywordMatchSaturation: settings.keyword_match_saturation,
+      skillContextBudget: settings.context_budget_chars,
+    },
+    makeLogger(rows),
+  );
+  const request: Record<string, JSONValue> = {
+    requestText: matchCase.request.text,
+    keywords: extractKeywords(matchCase.request.text),
+    contextBudgetChars: settings.context_budget_chars,
+  };
+  if (matchCase.request.tags !== undefined) request.tags = jsonClone(matchCase.request.tags);
+  if (matchCase.request.task_type !== undefined) request.taskType = matchCase.request.task_type;
+  if (matchCase.request.file_paths !== undefined) request.filePaths = jsonClone(matchCase.request.file_paths);
+  const result = await service.matchSkills(request as never, SKILL_MATCH_CONTEXT as never);
+  const loaded = await service.listSkills(undefined, SKILL_MATCH_CONTEXT as never);
+  const loadedByName = new Map(loaded.map((skill) => [skill.name, skill]));
+  const eventRow = rows.find((row) => row.action === "skills.match_completed");
+  const payload = eventRow?.payload as Record<string, JSONValue> | null | undefined;
+  if (!payload) throw new Error(`${matchCase.id}: missing skills.match_completed row`);
+  const expectedMatches = result.matches.map((match) => ({
+    skill_id: match.skillId,
+    confidence: match.confidence,
+    triggers_source: match.triggersSource,
+    matched_triggers: jsonClone(match.matchedTriggers),
+  }));
+  const skills: JSONValue[] = [];
+  const sortedSeeds = [...matchCase.skills].sort((left, right) =>
+    left.name < right.name ? -1 : left.name > right.name ? 1 : 0
+  );
+  for (const seed of sortedSeeds) {
+    const loadedSkill = loadedByName.get(seed.name);
+    if (!loadedSkill) throw new Error(`${matchCase.id}: missing loaded skill ${seed.name}`);
+    const blockLength = renderSkillEntry(
+      skillToContextEntry(loadedSkill, {
+        confidence: 0,
+        source: SkillMatchSource.MATCHED,
+        matchedTriggers: {},
+      }),
+      true,
+    ).length;
+    const row: Record<string, JSONValue> = {
+      name: seed.name,
+      description: seed.description,
+      instructions: seed.instructions,
+      block_length: blockLength,
+    };
+    if (seed.title !== undefined) row.title = seed.title;
+    if (seed.triggers !== undefined) row.triggers = jsonClone(seed.triggers);
+    skills.push(row);
+  }
+  return {
+    id: matchCase.id,
+    skills,
+    settings: jsonClone(settings),
+    request: jsonClone(matchCase.request),
+    expected: {
+      matches: expectedMatches,
+      total_available: result.totalAvailable,
+      budget_truncated: payload.budget_truncated,
+      event: {
+        matched_skill_ids: payload.matched_skill_ids,
+        matched_count: payload.matched_count,
+        confidence_by_name: payload.confidence_by_name,
+        triggers_source_by_name: payload.triggers_source_by_name,
+        total_available: payload.total_available,
+        max_per_request: payload.max_per_request,
+        budget_truncated: payload.budget_truncated,
+      },
+    },
+  };
+}
+
+function buildExtractKeywordsCases(): JSONValue[] {
+  const cases: Array<{ id: string; text: string; min_length?: number }> = [
+    { id: "empty", text: "" },
+    { id: "stop_words_and_short_words", text: "The quick a an to for of and implement" },
+    { id: "case_punctuation_and_repeats", text: "Alpha, ALPHA; beta_beta gamma-42 delta!" },
+    { id: "custom_min_length_two", text: "go is an ok language", min_length: 2 },
+    { id: "custom_min_length_five", text: "alpha bravo charlie delta" },
+    { id: "non_ascii_splits_words", text: "日本語 alpha コード beta" },
+  ];
+  return cases.map((testCase) => ({
+    id: testCase.id,
+    text: testCase.text,
+    min_length: testCase.min_length ?? 3,
+    expected: extractKeywords(testCase.text, testCase.min_length ?? 3),
+  }));
+}
+
+async function fallbackKeywordsOf(
+  name: string,
+  description: string,
+  limits: { minWordChars: number; maxKeywords: number },
+): Promise<string[]> {
+  const rootContext = {
+    rootKind: SkillRootKind.BLUEPRINT,
+    name,
+    path: name,
+    project: null,
+    source: "user" as never,
+    scope: MemoryScope.GLOBAL,
+  };
+  const skill = await parseSkillSnapshot(
+    {
+      skill_md: `---\nname: ${name}\ndescription: ${JSON.stringify(description)}\n---\n# ${name}\n\nBody.\n`,
+      exaix_yaml: null,
+      references: [],
+    },
+    rootContext,
+    limits,
+  );
+  return skill.triggers.keywords ?? [];
+}
+
+async function buildFallbackKeywordsCases(): Promise<JSONValue[]> {
+  const cases: Array<{
+    id: string;
+    name: string;
+    description: string;
+    min_word_chars: number;
+    max_keywords: number;
+  }> = [
+    {
+      id: "name_then_description_order_and_stopwords",
+      name: "release-notes",
+      description: "Draft the release notes using the changelog and the commit history, about 2024's v2.",
+      min_word_chars: 4,
+      max_keywords: 32,
+    },
+    {
+      id: "name_terms_keep_short_words",
+      name: "qa-tool",
+      description: "A qa run for web ui",
+      min_word_chars: 4,
+      max_keywords: 32,
+    },
+    {
+      id: "nfkc_case_and_repeats",
+      name: "code-review",
+      description: "ＲＥＶＩＥＷ Review REVIEW code, CODE! Review.",
+      min_word_chars: 4,
+      max_keywords: 32,
+    },
+    {
+      id: "non_ascii_and_punctuation",
+      name: "lint-check",
+      description: "日本語 コード lint/format_rules; deploy-pipeline",
+      min_word_chars: 4,
+      max_keywords: 32,
+    },
+    {
+      id: "custom_limits",
+      name: "tiny",
+      description: "alpha bravo charlie delta echo foxtrot golf hotel india",
+      min_word_chars: 5,
+      max_keywords: 3,
+    },
+    {
+      id: "description_cap_default",
+      name: "many",
+      description: Array.from({ length: 40 }, (_, index) => `word${String.fromCharCode(97 + (index % 26))}${index}`)
+        .join(
+          " ",
+        ),
+      min_word_chars: 4,
+      max_keywords: 32,
+    },
+    {
+      id: "no_useful_words",
+      name: "the-and",
+      description: "the and for with",
+      min_word_chars: 4,
+      max_keywords: 32,
+    },
+  ];
+  const out: JSONValue[] = [];
+  for (const testCase of cases) {
+    const limits = { minWordChars: testCase.min_word_chars, maxKeywords: testCase.max_keywords };
+    out.push({
+      ...testCase,
+      expected: await fallbackKeywordsOf(testCase.name, testCase.description, limits),
+    });
+  }
+  return out;
+}
+
+async function buildSkillMatchFile(scratch: string): Promise<IRecordedFile> {
+  const match: JSONValue[] = [];
+  for (const matchCase of SKILL_MATCH_CASES) {
+    match.push(await recordSkillMatchCase(scratch, matchCase));
+  }
+  return header("skill_match.json", {
+    extract_keywords: buildExtractKeywordsCases(),
+    fallback_keywords: await buildFallbackKeywordsCases(),
+    match,
+  });
+}
+
 async function createFixtureTree(root: string): Promise<void> {
   await Deno.mkdir(join(root, "src", "nested"), { recursive: true });
   await Deno.mkdir(join(root, "docs"), { recursive: true });
@@ -1149,6 +1642,7 @@ async function main(): Promise<void> {
     buildCompatibleChatToolsFile(),
     await buildMockToolCallsFile(scratch),
     await buildReadToolsFile(registry, fixtureRoot),
+    await buildSkillMatchFile(scratch),
   ];
   await Deno.stdout.write(new TextEncoder().encode(JSON.stringify(files)));
 }
