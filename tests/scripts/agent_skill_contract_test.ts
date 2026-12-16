@@ -116,6 +116,12 @@ function evaluateTriageEntry(entry: ITriageEntry): { open: boolean; reasons: str
   return { open: reasons.length > 0, reasons };
 }
 
+function assertTriageOpenWithReasons(entry: ITriageEntry, expected: string[], message: string): void {
+  const result = evaluateTriageEntry(entry);
+  assert(result.open, message);
+  assertEquals(result.reasons, expected, message);
+}
+
 async function loadDogfoodSkills() {
   const logger = createNoopEventLogger();
   const loader = new SkillFolderLoader({
@@ -150,6 +156,46 @@ Deno.test("TestPlanningSkillScope", async () => {
   const parentPlan = byName.get("plan")!;
   const parentReview = byName.get("review-phase-plan")!;
   const parentRemediate = byName.get("remediate-plan-gaps")!;
+
+  const parentPlanConstraints = parentPlan.constraints ?? [];
+  const parentPlanOutputs = parentPlan.output_requirements ?? [];
+  const parentReviewConstraints = parentReview.constraints ?? [];
+  const parentReviewOutputs = parentReview.output_requirements ?? [];
+  const parentRemediateConstraints = parentRemediate.constraints ?? [];
+  assertArrayIncludes(
+    parentPlanConstraints,
+    ["For Go phases only, attach compiled caller-witness evidence per exaix-go/.agents/skills/plan/SKILL.md"],
+    "plan sidecar must require compiled caller-witness evidence for Go phases",
+  );
+  assertArrayIncludes(
+    parentPlanOutputs,
+    ["For Go phases only, compiled caller-witness evidence record per planning/README.md"],
+    "plan sidecar must require the compiled caller-witness evidence record output",
+  );
+  assertArrayIncludes(
+    parentReviewConstraints,
+    [
+      "For Go phases only, verify compiled caller-witness evidence per " +
+      "exaix-go/.agents/skills/review-phase-plan/SKILL.md; require independent Direction 2 triage before remediation",
+    ],
+    "review-phase-plan sidecar must require Go witness verification and Direction 2 triage",
+  );
+  assertArrayIncludes(
+    parentReviewOutputs,
+    [
+      "Direction 2 blocker triage table (accept, correct in place, defer with owner, reject, duplicate, " +
+      "split scope) with independent adjudication",
+    ],
+    "review-phase-plan sidecar must require the independently adjudicated triage table",
+  );
+  assertArrayIncludes(
+    parentRemediateConstraints,
+    [
+      "Consume independent Direction 2 triage dispositions before editing; follow " +
+      "exaix-go/.agents/skills/remediate-plan-gaps/SKILL.md for Go phases",
+    ],
+    "remediate-plan-gaps sidecar must consume Direction 2 triage and Go handoff",
+  );
 
   assertStringIncludes(parentPlan.instructions, "exaix-go/.agents/skills/plan/SKILL.md");
   assertStringIncludes(parentReview.instructions, "exaix-go/.agents/skills/review-phase-plan/SKILL.md");
@@ -225,10 +271,25 @@ Deno.test("TestPlanningSkillScope", async () => {
     "TypeScript task must not require Go witness evidence",
   );
   assertArrayIncludes(validateWitnessEvidence({ ...validGo, baseSha: "" }), ["missing base_sha"]);
+  assertArrayIncludes(
+    validateWitnessEvidence({ ...validGo, planRevision: "", reviewedRevision: undefined }),
+    ["missing plan_revision"],
+  );
   assertArrayIncludes(validateWitnessEvidence({ ...validGo, planRevision: "old" }), ["stale plan_revision"]);
+  assertArrayIncludes(validateWitnessEvidence({ ...validGo, planDigest: "" }), ["missing plan_digest"]);
+  assertArrayIncludes(validateWitnessEvidence({ ...validGo, overlayDigest: "" }), ["missing overlay_digest"]);
   assertArrayIncludes(validateWitnessEvidence({ ...validGo, expectedFiles: [], observedFiles: [] }), [
     "empty expected_files",
   ]);
+  assertArrayIncludes(
+    validateWitnessEvidence({ ...validGo, observedFiles: ["internal/daemon/service.go"] }),
+    ["expected_files mismatch"],
+  );
+  assertEquals(
+    validateWitnessEvidence({ ...validGo, direction: "D3", overlayDigest: "" }),
+    [],
+    "Direction 3 witness must not require overlay_digest",
+  );
   assertArrayIncludes(validateWitnessEvidence({ ...validGo, closureSteps: [1, 5] }), ["future step in closure"]);
   assertArrayIncludes(validateWitnessEvidence({ ...validGo, negativeControl: "" }), ["missing negative_control"]);
   assertArrayIncludes(validateWitnessEvidence({ ...validGo, behavioralExample: "" }), ["missing behavioral_example"]);
@@ -236,13 +297,23 @@ Deno.test("TestPlanningSkillScope", async () => {
   // Go product-doc stealth check scoped to witness documentation and README.
   const toolingDoc = await Deno.readTextFile(join(REPO_ROOT, "exaix-go", "docs", "tooling.md"));
   const witnessSectionIdx = toolingDoc.indexOf("### Witness gate");
-  assert(witnessSectionIdx >= 0, "exaix-go/docs/tooling.md missing Witness gate section");
-  const witnessDocSlice = toolingDoc.slice(witnessSectionIdx, toolingDoc.indexOf("## Updating the pin"));
+  const pinSectionIdx = toolingDoc.indexOf("## Updating the pin");
+  assert(
+    witnessSectionIdx >= 0 && pinSectionIdx > witnessSectionIdx,
+    "exaix-go/docs/tooling.md must place ### Witness gate before ## Updating the pin",
+  );
+  const witnessDocSlice = toolingDoc.slice(witnessSectionIdx, pinSectionIdx);
   const goReadme = await Deno.readTextFile(join(REPO_ROOT, "exaix-go", "README.md"));
-  for (const forbidden of ["Phase 281", "D-281-", ".copilot/", "exaix-dev-docs", "TypeScript"]) {
+  for (const forbidden of [".copilot/", "exaix-dev-docs", "TypeScript"]) {
     assertFalse(witnessDocSlice.includes(forbidden), `tooling.md witness docs contain forbidden token ${forbidden}`);
     assertFalse(goReadme.includes(forbidden), `exaix-go/README.md contains forbidden token ${forbidden}`);
   }
+  const phasePattern = /\bPhase\s+\d+\b/;
+  const decisionPattern = /\bD-\d+-\d+\b/;
+  assertFalse(phasePattern.test(witnessDocSlice), "tooling.md witness docs contain a phase number");
+  assertFalse(phasePattern.test(goReadme), "exaix-go/README.md contains a phase number");
+  assertFalse(decisionPattern.test(witnessDocSlice), "tooling.md witness docs contain a decision ID");
+  assertFalse(decisionPattern.test(goReadme), "exaix-go/README.md contains a decision ID");
 });
 
 Deno.test("TestTriageRecordReplay", async () => {
@@ -302,31 +373,44 @@ Deno.test("TestTriageRecordReplay", async () => {
     false,
   );
 
-  assert(evaluateTriageEntry({ ...base, adjudicator: "" }).open, "missing adjudicator must remain open");
-  assert(evaluateTriageEntry({ ...base, adjudicator: base.author }).open, "self-adjudication must remain open");
-  assert(
-    evaluateTriageEntry({ ...base, disposition: "defer with owner", owner: "" }).open,
+  assertTriageOpenWithReasons(
+    { ...base, adjudicator: "" },
+    ["missing independent adjudicator"],
+    "missing adjudicator must remain open",
+  );
+  assertTriageOpenWithReasons(
+    { ...base, adjudicator: base.author },
+    ["missing independent adjudicator"],
+    "self-adjudication must remain open",
+  );
+  assertTriageOpenWithReasons(
+    { ...base, disposition: "defer with owner", owner: "" },
+    ["unowned deferral"],
     "unowned deferral must remain open",
   );
-  assert(
-    evaluateTriageEntry({ ...base, disposition: "reject", evidence: "", rationale: "" }).open,
+  assertTriageOpenWithReasons(
+    { ...base, disposition: "reject", rationale: "Rejected after review", evidence: "" },
+    ["missing evidence", "unsupported rejection"],
     "unsupported rejection must remain open",
   );
-  assert(
-    evaluateTriageEntry({ ...base, disposition: "duplicate", duplicateOf: "" }).open,
+  assertTriageOpenWithReasons(
+    { ...base, disposition: "duplicate", duplicateOf: "" },
+    ["missing duplicate link"],
     "missing duplicate link must remain open",
   );
-  assert(
-    evaluateTriageEntry({ ...base, disposition: "split scope", scopeBaseline: "" }).open,
+  assertTriageOpenWithReasons(
+    { ...base, disposition: "split scope", scopeBaseline: "" },
+    ["missing scope baseline"],
     "missing scope baseline must remain open",
   );
-  assert(
-    evaluateTriageEntry({
+  assertTriageOpenWithReasons(
+    {
       ...base,
       findingId: "281-7",
       priorHistory: ["v0.2 open", "v0.4 partial"],
       freshVerification: false,
-    }).open,
+    },
+    ["reopened finding requires fresh verification"],
     "reopened finding without fresh verification must remain open",
   );
 });
