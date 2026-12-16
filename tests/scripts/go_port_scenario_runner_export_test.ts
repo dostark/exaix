@@ -10,6 +10,10 @@ import { walk } from "@std/fs";
 import { fromFileUrl, join, relative } from "@std/path";
 import { withTempDir } from "@exaix/testing";
 import { writeCiSmokeExport } from "../../scripts/go_port/scenario_runner_export.ts";
+import {
+  prepareScenarioRunnerSnapshot,
+  writeScenarioRunnerReference,
+} from "../../scripts/go_port/scenario_runner_reference.ts";
 
 const ROOT = fromFileUrl(new URL("../../", import.meta.url));
 const TESTDATA = join(ROOT, "exaix-go", "tools", "scenariorun", "testdata");
@@ -51,6 +55,59 @@ Deno.test("go-port-scenario-runner-export: an export directory inside the reposi
       () => writeCiSmokeExport(ROOT, occupied, REFERENCE, join(dir, "manifest.json")),
       Error,
       "not empty",
+    );
+  });
+});
+
+Deno.test("go-port-scenario-runner-export: a scenario selection exports a scratch pack", async () => {
+  await withTempDir(async (dir) => {
+    const snapshot = join(dir, "snapshot");
+    await prepareScenarioRunnerSnapshot(snapshot);
+    const selected = ["planning-read-only-tools", "tool-aliasing", "skill-engine-trigger-matching"];
+    const reference = join(dir, "reference");
+    await Deno.mkdir(reference);
+    await writeScenarioRunnerReference(snapshot, reference, selected);
+    const cases = JSON.parse(await Deno.readTextFile(join(reference, "ci_smoke_cases.json"))).cases;
+    await Deno.writeTextFile(
+      join(reference, "baseline.json"),
+      `${JSON.stringify({ verdicts: selected.map((id) => ({ id, verdict: "pass" })) }, null, 2)}\n`,
+    );
+
+    const beforeCommitted = await Deno.readTextFile(COMMITTED);
+    const exportDir = join(dir, "export");
+    const manifestPath = join(dir, "export.json");
+    await writeCiSmokeExport(ROOT, exportDir, reference, manifestPath, selected);
+    const manifest = JSON.parse(await Deno.readTextFile(manifestPath));
+    assertEquals(manifest.selection, {
+      profile: "ci-smoke",
+      edition: "solo",
+      rule: `scenarios: ${selected.join(",")}`,
+    });
+    assertEquals(
+      manifest.cases,
+      selected.map((id) => ({ id, verdict: "pass" })),
+    );
+    const scenarioFiles: string[] = [];
+    for await (const entry of walk(exportDir, { includeDirs: false, followSymlinks: false })) {
+      const name = relative(exportDir, entry.path);
+      if (name.startsWith("scenarios/") && name.endsWith(".yaml")) scenarioFiles.push(name);
+    }
+    assertEquals(
+      scenarioFiles.sort(),
+      cases.map((entry: { scenario_path: string }) => entry.scenario_path).sort(),
+    );
+    assertEquals(await Deno.readTextFile(COMMITTED), beforeCommitted);
+    await assertRejects(
+      () =>
+        writeCiSmokeExport(
+          ROOT,
+          join(dir, "refused-export"),
+          reference,
+          join(dir, "refused.json"),
+          ["unknown-scenario"],
+        ),
+      Error,
+      "unknown scenario",
     );
   });
 });
