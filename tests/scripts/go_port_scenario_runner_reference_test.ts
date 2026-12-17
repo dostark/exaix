@@ -22,10 +22,10 @@ const MANIFEST = "manifest.json";
 const BASELINE = "baseline.json";
 const RUN_MANIFEST = "run-manifest.json";
 
-async function recordInto(snapshot: string, target: string): Promise<void> {
+async function recordInto(snapshot: string, target: string, scenarios?: readonly string[]): Promise<void> {
   await Deno.mkdir(target, { recursive: true });
   await Deno.copyFile(join(COMMITTED_DIR, MANIFEST), join(target, MANIFEST));
-  await writeScenarioRunnerReference(snapshot, target);
+  await writeScenarioRunnerReference(snapshot, target, scenarios);
 }
 
 async function entries(dir: string): Promise<string[]> {
@@ -97,4 +97,40 @@ Deno.test("go-port-scenario-runner-reference: the committed baseline lists only 
   const baseline = JSON.parse(await Deno.readTextFile(join(COMMITTED_DIR, BASELINE)));
   assert(baseline.verdicts.length > 0, "the committed baseline has no verdict");
   for (const verdict of baseline.verdicts) assertEquals(verdict.verdict, "pass", verdict.id);
+});
+
+Deno.test("go-port-scenario-runner-reference: a scenario selection records only the listed cases", async () => {
+  await withTempDir(async (dir) => {
+    const before = new Map<string, string>();
+    for (const name of await entries(COMMITTED_DIR)) {
+      before.set(name, await Deno.readTextFile(join(COMMITTED_DIR, name)));
+    }
+    const snapshot = join(dir, "snapshot");
+    await prepareScenarioRunnerSnapshot(snapshot);
+    const selected = ["planning-read-only-tools", "tool-aliasing", "skill-engine-trigger-matching"];
+    const target = join(dir, "selection");
+    await recordInto(snapshot, target, selected);
+
+    const cases = JSON.parse(await Deno.readTextFile(join(target, "ci_smoke_cases.json")));
+    assertEquals(cases.cases.map((entry: { id: string }) => entry.id), selected);
+    const catalog = JSON.parse(await Deno.readTextFile(join(target, "catalog.json")));
+    assertEquals(catalog.selected, selected);
+    assert(catalog.entries.length > selected.length, "the catalog lost its unselected entries");
+    for (const name of ["schema_cases.json", "criterion_cases.json", "scoring_cases.json"]) {
+      assertEquals(await Deno.readTextFile(join(target, name)), before.get(name));
+    }
+
+    const refused = join(dir, "refused");
+    await Deno.mkdir(refused);
+    await assertRejects(
+      () => writeScenarioRunnerReference(snapshot, refused, ["planning-read-only-tools", "unknown-scenario"]),
+      Error,
+      "unknown scenario",
+    );
+    assertEquals(await entries(refused), []);
+
+    for (const name of await entries(COMMITTED_DIR)) {
+      assertEquals(await Deno.readTextFile(join(COMMITTED_DIR, name)), before.get(name), name);
+    }
+  });
 });

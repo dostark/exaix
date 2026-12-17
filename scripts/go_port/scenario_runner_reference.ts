@@ -6,7 +6,7 @@
  * inside a verified clone of the frozen a956e0c8a checkout, its submodule pins and its lockfile, never from the live
  * checkout. This host module imports no TypeScript source that it records.
  * @architectural-layer Tooling
- * Usage: deno run -A scripts/go_port/scenario_runner_reference.ts [--snapshot=<dir>] [--target=<dir>]
+ * Usage: deno run -A scripts/go_port/scenario_runner_reference.ts [--snapshot=<dir>] [--target=<dir>] [--scenarios=<id,...>]
  *        deno run -A scripts/go_port/scenario_runner_reference.ts --baseline-output=<dir> [--target=<dir>]
  * The second form records baseline.json from the run manifests of the runnable mock cells, run on a snapshot copy
  * whose cell config carries BASELINE_CONFIG_PATCH.
@@ -74,11 +74,15 @@ function snapshotCollectorSource(source: string, snapshot: string): string {
   return rewritten;
 }
 
-async function collectInSnapshot(snapshot: string): Promise<IRecordedFile[]> {
+async function collectInSnapshot(
+  snapshot: string,
+  scenarios: readonly string[] = [],
+): Promise<IRecordedFile[]> {
   const source = snapshotCollectorSource(await Deno.readTextFile(COLLECTOR_SOURCE), snapshot);
   const scratch = await Deno.makeTempDir({ prefix: "scenario-runner-collect-" });
   try {
-    const output = await runPinnedAdapter(snapshot, source, "{}", { TMPDIR: scratch }, [
+    const request = scenarios.length === 0 ? "{}" : JSON.stringify({ scenarios });
+    const output = await runPinnedAdapter(snapshot, source, request, { TMPDIR: scratch }, [
       "--cached-only",
       `--allow-write=${scratch}`,
     ]);
@@ -125,9 +129,13 @@ async function publishReferenceFiles(target: string, files: readonly IRecordedFi
 
 /** Verifies snapshot, collects every group inside it and writes the files and their digests into target.
  *  A different checkout, submodule pin or lockfile is refused before collection and before target is touched. */
-export async function writeScenarioRunnerReference(snapshot: string, target: string): Promise<void> {
+export async function writeScenarioRunnerReference(
+  snapshot: string,
+  target: string,
+  scenarios: readonly string[] = [],
+): Promise<void> {
   await verifyCompatibleChatSnapshot(snapshot);
-  const files = await collectInSnapshot(snapshot);
+  const files = await collectInSnapshot(snapshot, scenarios);
   const names = files.map((file) => file.name).sort();
   if (JSON.stringify(names) !== JSON.stringify([...SCENARIO_RUNNER_GROUPS].sort())) {
     throw new Error(`collector returned ${names.join(", ")}`);
@@ -165,17 +173,28 @@ async function writeScenarioBaseline(output: string, target: string): Promise<vo
   await publishReferenceFiles(target, [{ name: BASELINE, text: `${JSON.stringify(value, null, 2)}\n` }]);
 }
 
+function cliScenarios(): readonly string[] | undefined {
+  const raw = argValue(Deno.args, "scenarios");
+  if (raw === undefined) return undefined;
+  const ids = raw.split(",").map((id) => id.trim());
+  if (ids.length === 0 || ids.some((id) => id === "")) {
+    throw new Error("--scenarios requires a comma-separated list of scenario ids");
+  }
+  return ids;
+}
+
 if (import.meta.main && argValue(Deno.args, "baseline-output")) {
   const target = resolve(argValue(Deno.args, "target") ?? TARGET);
   await writeScenarioBaseline(resolve(argValue(Deno.args, "baseline-output") ?? "."), target);
 } else if (import.meta.main) {
+  const scenarios = cliScenarios();
   const supplied = argValue(Deno.args, "snapshot");
   const target = resolve(argValue(Deno.args, "target") ?? TARGET);
   const temporary = supplied ? undefined : await Deno.makeTempDir({ prefix: "scenario-runner-" });
   const snapshot = supplied ? resolve(supplied) : join(temporary ?? ".", "snapshot");
   try {
     if (temporary) await prepareScenarioRunnerSnapshot(snapshot);
-    await writeScenarioRunnerReference(snapshot, target);
+    await writeScenarioRunnerReference(snapshot, target, scenarios ?? []);
   } finally {
     if (temporary) await Deno.remove(temporary, { recursive: true });
   }

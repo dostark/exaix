@@ -8,8 +8,9 @@
  * their cell configs and the Agents and Skills Blueprints. It holds no executable, symlink or script file.
  * @architectural-layer Tooling
  * Usage: deno run -A scripts/go_port/scenario_runner_export.ts --export=<dir outside the repository> [--repo=<git dir>]
- *        [--reference=<dir>] [--manifest=<file>]
+ *        [--reference=<dir>] [--manifest=<file>] [--scenarios=<id,...>]
  */
+import type { Opt, Reason } from "@exaix/core/types";
 import { extname, fromFileUrl, join, relative, resolve } from "@std/path";
 import { parse as parseYaml } from "@std/yaml";
 import { argValue } from "./cli_args.ts";
@@ -36,6 +37,29 @@ const SELECTION = {
   rule:
     "mode_support has auto; tags have smoke; no tag in manual-only, provider-live, live, docker; edition absent or solo",
 };
+
+interface IExportSelection {
+  readonly profile: string;
+  readonly edition: string;
+  readonly rule: string;
+}
+
+function selectionFor(scenarios?: Opt<readonly string[], Reason.OptionalInput>): IExportSelection {
+  if (scenarios === undefined) return SELECTION;
+  return { ...SELECTION, rule: `scenarios: ${scenarios.join(",")}` };
+}
+
+function validateScenarioSelection(scenarios: readonly string[], cases: readonly IRecordedCase[]): void {
+  if (scenarios.length === 0) throw new Error("--scenarios requires a comma-separated list of scenario ids");
+  const known = new Set(cases.map((entry) => entry.id));
+  const seen = new Set<string>();
+  for (const id of scenarios) {
+    if (id.trim() === "") throw new Error("--scenarios requires a comma-separated list of scenario ids");
+    if (seen.has(id)) throw new Error(`duplicate scenario ${id}`);
+    if (!known.has(id)) throw new Error(`unknown scenario ${id}`);
+    seen.add(id);
+  }
+}
 
 interface IRecordedCell {
   readonly index: number;
@@ -166,9 +190,15 @@ export async function writeCiSmokeExport(
   exportDir: string,
   referenceDir: string,
   manifestPath: string,
+  scenarios?: Opt<readonly string[], Reason.OptionalInput>,
 ): Promise<void> {
   await assertFreshExportDir(exportDir);
-  const cases: IRecordedCase[] = JSON.parse(await Deno.readTextFile(join(referenceDir, "ci_smoke_cases.json"))).cases;
+  const recorded: IRecordedCase[] = JSON.parse(
+    await Deno.readTextFile(join(referenceDir, "ci_smoke_cases.json")),
+  ).cases;
+  if (scenarios !== undefined) validateScenarioSelection(scenarios, recorded);
+  const selected = scenarios === undefined ? undefined : new Set(scenarios);
+  const cases = selected === undefined ? recorded : recorded.filter((entry) => selected.has(entry.id));
   const baseline: { id: string; verdict: string }[] = JSON.parse(
     await Deno.readTextFile(join(referenceDir, "baseline.json")),
   ).verdicts;
@@ -189,13 +219,22 @@ export async function writeCiSmokeExport(
   const manifest = {
     schema_version: SCHEMA_VERSION,
     reference: PIN,
-    selection: SELECTION,
-    cases: cases.map((recorded) => ({ id: recorded.id, verdict: runnable.has(recorded.id) ? PASS : UNAVAILABLE })),
-    portals: cases.filter((recorded) => runnable.has(recorded.id)).flatMap(portalDispositions),
+    selection: selectionFor(scenarios),
+    cases: cases.map((entry) => ({
+      id: entry.id,
+      verdict: runnable.has(entry.id) ? PASS : UNAVAILABLE,
+    })),
+    portals: cases.filter((entry) => runnable.has(entry.id)).flatMap(portalDispositions),
     files,
     export_sha256: await sha256Hex(lines),
   };
   await Deno.writeTextFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+}
+
+function cliScenarios(): readonly string[] | undefined {
+  const raw = argValue(Deno.args, "scenarios");
+  if (raw === undefined) return undefined;
+  return raw.split(",").map((id) => id.trim());
 }
 
 if (import.meta.main) {
@@ -206,5 +245,6 @@ if (import.meta.main) {
     resolve(exportDir),
     resolve(argValue(Deno.args, "reference") ?? REFERENCE_DIR),
     resolve(argValue(Deno.args, "manifest") ?? MANIFEST),
+    cliScenarios(),
   );
 }

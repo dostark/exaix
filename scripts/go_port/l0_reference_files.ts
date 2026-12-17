@@ -15,11 +15,12 @@ import { prepareCompatibleChatSnapshot, verifyCompatibleChatSnapshot } from "./c
 import { runPinnedAdapter } from "./core_l1_adapter.ts";
 import { sha256Hex } from "./snapshot_manifest.ts";
 
-/** One recorder: its collector source file, the fixture files it owns and the prefix of its scratch directory. */
+/** One recorder: its collector source file, the fixture files it owns, its scratch prefix and optional permissions. */
 export interface IL0ReferenceRecorder {
   readonly collector: string;
   readonly groups: readonly string[];
   readonly scratchPrefix: string;
+  readonly permissions?: readonly string[];
 }
 
 /** The pinned parent commit of every Layer 0 reference fixture. */
@@ -57,14 +58,39 @@ function snapshotCollectorSource(source: string, snapshot: string): string {
   return rewritten;
 }
 
+const SCRATCH_READ_TOKEN = "--allow-read=<scratch>";
+const GREP_RUN_PERMISSION = "--allow-run=grep";
+
+/** Validates optional recorder permissions so only scratch reads and grep execution are permitted. */
+function resolveRecorderPermissions(
+  permissions: readonly string[],
+  scratch: string,
+): string[] {
+  if (permissions.length === 0) return [];
+  const scratchRead = `--allow-read=${scratch}`;
+  const resolved: string[] = [];
+  for (const flag of permissions) {
+    if (flag === SCRATCH_READ_TOKEN || flag === scratchRead) {
+      resolved.push(scratchRead);
+    } else if (flag === GREP_RUN_PERMISSION) {
+      resolved.push(GREP_RUN_PERMISSION);
+    } else {
+      throw new Error(`unsupported recorder permission: ${flag}`);
+    }
+  }
+  return resolved;
+}
+
 /** Runs the collector as the main module of a pinned adapter in the verified snapshot. */
 async function collectInSnapshot(snapshot: string, recorder: IL0ReferenceRecorder): Promise<IRecordedFile[]> {
   const source = snapshotCollectorSource(await Deno.readTextFile(recorder.collector), snapshot);
   const scratch = await Deno.makeTempDir({ prefix: recorder.scratchPrefix });
   try {
+    const extraPermissions = resolveRecorderPermissions(recorder.permissions ?? [], scratch);
     const output = await runPinnedAdapter(snapshot, source, "{}", { TMPDIR: scratch }, [
       "--cached-only",
       `--allow-write=${scratch}`,
+      ...extraPermissions,
     ]);
     return JSON.parse(output);
   } finally {

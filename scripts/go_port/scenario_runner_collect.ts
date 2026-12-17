@@ -35,6 +35,11 @@ interface IRecordedFile {
 
 type TFixture = Record<string, JSONValue>;
 
+/** The adapter request file that may select explicit scenario IDs. */
+interface ICollectorRequest {
+  readonly scenarios?: readonly string[];
+}
+
 interface ISchemaCase {
   readonly id: string;
   readonly category: string;
@@ -238,7 +243,20 @@ function catalogEntry(entry: IScenarioCatalogEntry): Record<string, JSONValue> {
   };
 }
 
-function selectedIds(catalog: readonly IScenarioCatalogEntry[]): string[] {
+function selectedIds(
+  catalog: readonly IScenarioCatalogEntry[],
+  requested?: Opt<readonly string[], Reason.OptionalInput>,
+): string[] {
+  if (requested !== undefined) {
+    const known = new Set(catalog.map((entry) => entry.id));
+    const seen = new Set<string>();
+    for (const id of requested) {
+      if (!known.has(id)) throw new Error(`unknown scenario ${id}`);
+      if (seen.has(id)) throw new Error(`duplicate scenario ${id}`);
+      seen.add(id);
+    }
+    return [...requested];
+  }
   const scenarios = catalog.map((entry) => ({
     id: entry.id,
     pack: entry.pack,
@@ -286,9 +304,12 @@ async function selectedCase(snapshot: string, entry: IScenarioCatalogEntry): Pro
   };
 }
 
-async function catalogFixtures(snapshot: string): Promise<[TFixture, TFixture]> {
+async function catalogFixtures(
+  snapshot: string,
+  requested?: Opt<readonly string[], Reason.OptionalInput>,
+): Promise<[TFixture, TFixture]> {
   const catalog = await loadScenarioCatalog({ frameworkHome: join(snapshot, FRAMEWORK) });
-  const selected = selectedIds(catalog);
+  const selected = selectedIds(catalog, requested);
   const byId = new Map(catalog.map((entry) => [entry.id, entry]));
   const cases = [];
   for (const id of selected) {
@@ -685,8 +706,11 @@ function encode(value: TFixture): string {
 }
 
 /** Collects every scenario-runner group and encodes it exactly as the committed fixture bytes. */
-async function collectScenarioRunner(snapshot: string): Promise<IRecordedFile[]> {
-  const [catalog, cases] = await catalogFixtures(snapshot);
+async function collectScenarioRunner(
+  snapshot: string,
+  request: ICollectorRequest = {},
+): Promise<IRecordedFile[]> {
+  const [catalog, cases] = await catalogFixtures(snapshot, request.scenarios);
   return [
     { name: "schema_cases.json", text: encode(schemaFixture()) },
     { name: "catalog.json", text: encode(catalog) },
@@ -696,4 +720,32 @@ async function collectScenarioRunner(snapshot: string): Promise<IRecordedFile[]>
   ];
 }
 
-if (import.meta.main) console.log(JSON.stringify(await collectScenarioRunner(Deno.args[0])));
+async function readCollectorRequest(
+  path?: Opt<string, Reason.OptionalInput>,
+): Promise<ICollectorRequest> {
+  if (path === undefined) return {};
+  const raw: JSONValue = JSON.parse(await Deno.readTextFile(path));
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+    throw new Error("collector request must be a JSON object");
+  }
+  const unknown = Object.keys(raw).find((key) => key !== "scenarios");
+  if (unknown !== undefined) throw new Error(`collector request has unknown member ${unknown}`);
+  const scenarios = raw.scenarios;
+  if (scenarios === undefined) return {};
+  if (!Array.isArray(scenarios)) {
+    throw new Error("collector request scenarios must be a list of scenario ids");
+  }
+  const ids: string[] = [];
+  for (const id of scenarios) {
+    if (typeof id !== "string" || id.trim() === "" || id !== id.trim()) {
+      throw new Error("collector request scenarios must be a list of scenario ids");
+    }
+    ids.push(id);
+  }
+  return { scenarios: ids };
+}
+
+if (import.meta.main) {
+  const request = await readCollectorRequest(Deno.args[1]);
+  console.log(JSON.stringify(await collectScenarioRunner(Deno.args[0], request)));
+}
