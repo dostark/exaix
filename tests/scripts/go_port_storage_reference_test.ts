@@ -114,6 +114,13 @@ Deno.test("go-port-storage: the event export is sorted by value and byte-identic
   assertEquals(JSON.parse(first), { events: [{ key: "A", value: "a.value" }, { key: "B", value: "b.value" }] });
 });
 
+Deno.test("go-port-storage: the committed event export matches the frozen DomainEventType", async () => {
+  const root = new URL("../../", import.meta.url);
+  const source = await Deno.readTextFile(new URL("packages/core/src/events/domain_event_types.ts", root));
+  const committed = await Deno.readTextFile(new URL("exaix-go/port/inventory/domain_events_exports.json", root));
+  assertEquals(committed, renderDomainEventsExport(source));
+});
+
 Deno.test("go-port-storage: the verify outcome rows keep the column order and a bound row hash", async () => {
   const parsed = JSON.parse(await recordVerifyOutcomes("snapshot", fakeVerifyOutcomeRunner, "source")) as {
     cases: readonly { name: string; row: IStoredRow }[];
