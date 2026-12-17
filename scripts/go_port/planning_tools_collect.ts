@@ -22,7 +22,7 @@ import {
 } from "@exaix/core";
 import type { ILogEvent, IToolResult, JSONValue, LogMetadata, Opt, Reason } from "@exaix/core/types";
 import type { IEventLogger } from "@exaix/core/logger";
-import { AiTokenEstimatorTokenizer } from "../../packages/core/src/func/tokenizer.ts";
+import { AiTokenEstimatorTokenizer } from "@exaix/core/func";
 import { ConfigSchema } from "../../packages/schemas/src/config.ts";
 import { resolveToolsRoundPolicy } from "../../packages/schemas/src/tools_round_policy.ts";
 import type { IPortalPermissions } from "../../packages/schemas/src/portal_permissions.ts";
@@ -30,11 +30,8 @@ import { readOnlyEditorTools } from "../../packages/tool-runtime/src/tool_schema
 import { canonicalizeForRegistry } from "../../packages/tool-runtime/src/tool_call_canonicalizer.ts";
 import { ToolRegistry } from "../../packages/tool-runtime/src/tool_registry.ts";
 import { resolveEffectiveSkillTools } from "../../packages/execution/src/skill_tools_derivation.ts";
-import { extractKeywords } from "../../packages/core/src/skills/text_utils.ts";
-import { parseSkillSnapshot } from "../../packages/core/src/skills/skill_snapshot.ts";
-import { SkillsService } from "../../packages/core/src/skills/skills.ts";
-import { skillToContextEntry } from "../../packages/core/src/skills/skill_pins.ts";
-import { renderSkillEntry } from "../../packages/core/src/func/prompt_formatter.ts";
+import { extractKeywords, renderSkillEntry } from "@exaix/core/func";
+import { parseSkillSnapshot, SkillsService, skillToContextEntry } from "@exaix/core/skills";
 import { buildNativeToolDefinitions } from "../../packages/execution/src/native_tool_turns.ts";
 import { PlanningToolLoop } from "../../packages/execution/src/planning_tool_loop.ts";
 import { RequestAnalyzer } from "../../packages/request/src/analysis/analyzer.ts";
@@ -44,12 +41,11 @@ import { saveAnalysis } from "../../packages/request/src/analysis/persistence.ts
 import { applyAnalysisToRequest } from "../../packages/request/src/common.ts";
 import { createOutputValidator } from "../../packages/tool-runtime/src/output_validator.ts";
 import { type IRequestAnalysis, RequestAnalysisCoreSchema } from "../../packages/schemas/src/request_analysis.ts";
-import { AnalysisMode, type EnhancedRequest } from "../../packages/core/src/types/request.ts";
-import type { IRequestAnalysisContext } from "../../packages/core/src/types/i_request_analyzer_service.ts";
+import { AnalysisMode, type EnhancedRequest, type IRequestAnalysisContext } from "@exaix/core/types";
 import { checkPortalOperationAllowed } from "../../packages/portal/src/portal_permissions.ts";
 import { buildOpenAiMessages } from "../../packages/ai/src/provider_common_utils.ts";
 import type { OpenAIResponse } from "../../packages/ai/src/provider_common_utils.ts";
-import type { IGenerateResult, IProviderToolCall } from "../../packages/ai/src/providers/common.ts";
+import type { IGenerateResult, IProviderToolCall } from "@exaix/ai/providers";
 import type {
   IModelOptions,
   IModelProvider,
@@ -64,7 +60,7 @@ import {
   type IRecordedResponse,
   MockLLMProvider,
 } from "../../packages/ai/src/providers/mock_llm_provider.ts";
-import { assistantArtifactOf } from "../../packages/ai/src/providers/mock_llm_fixture_contract.ts";
+import { assistantArtifactOf } from "@exaix/ai/providers";
 import {
   createCompatibleChatRequestInit,
   validateCompatibleResponse,

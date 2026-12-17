@@ -13,7 +13,7 @@ scope: dev
 title: "Next-Steps Skill (#next-steps)"
 description: Run plan-driven TDD step-by-step workflow with CI gates and per-step commits
 short_summary: "Prompt for iterating through exaix-dev-docs/planning/ steps one-by-one using TDD red-green-refactor with CI gates and commits."
-version: "1.7.0"
+version: "1.8.0"
 topics: ["tdd", "red-green-refactor", "planning", "steps", "ci", "commits", "reachability", "traceability"]
 qwen_skill: next-steps
 ---
@@ -299,6 +299,12 @@ G5. Every test implemented was EXECUTED and passed, including scenario/E2E. Agen
       section with the formula in #review-phase-code Phase 10, unless a #review-phase-code run
       with verdict `✅ IMPLEMENTATION COMPLETE` already wrote it. Count every post-implementation
       gap of the phase, including the gaps that remediation steps closed.
+      Also in the closing commit, add a `## Delivered Summary` section immediately after the
+      planning-time `## Executive Summary`. Write a concise plain-English summary for a reader
+      who did not follow the steps: the user-visible capabilities the phase delivered,
+      authority and security boundaries, verification actually performed, and intentional
+      non-goals or recorded divergences. Keep it in short bullets and omit file-by-file or
+      step-by-step detail. Do not replace the planning-time Executive Summary.
 
 Do / Don't
 - ✅ Write the test BEFORE the source (RED first).
@@ -321,6 +327,8 @@ Do / Don't
 - ✅ Bump BOTH frontmatter status and prose header in the closing commit (G7).
 - ✅ Append the Outcome row to `## Planning Quality` in the closing commit (G7) when no
   #review-phase-code run wrote it.
+- ✅ Add the plain-English `## Delivered Summary` after `## Executive Summary` in the
+  closing commit (G7).
 - ❌ Implement source before the failing test.
 - ❌ Batch multiple steps into one commit.
 - ❌ Commit without checking `git branch --show-current` before and after `commit_plan_step`; concurrent sessions share one worktree, so a branch switch lands the commit on the wrong branch. Move the pointer (`git branch -f`) and keep the other branch's work.

@@ -103,6 +103,12 @@ Key points
      --allow-warnings, then dafny audit. dafny audit exits 0 even when it reports a finding, so
      read its report. Stop on any warning or audit finding: a model has no approved finding.
      Do not use expect.
+   - Adapter rule: Go adapters convert every string for Dafny through one helper that refuses
+     invalid UTF-8 with invalidInput("<field>: invalid UTF-8") before UnicodeSeqOfUtf8Bytes;
+     conversion back uses VerbatimString(false) and comma-ok type assertions.
+   - Return idiom: Dafny implementations assign r := ... instead of ending with return ...;
+     total contract methods with <M>Pre = true return typed result datatypes so generated Go
+     keeps govet clear.
 
 6. Price the requirements
    - For each requirement that needs a new package, tool, dependency or generated artifact,
