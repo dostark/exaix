@@ -22,7 +22,7 @@ import {
 } from "@exaix/core";
 import type { ILogEvent, IToolResult, JSONValue, LogMetadata, Opt, Reason } from "@exaix/core/types";
 import type { IEventLogger } from "@exaix/core/logger";
-import { AiTokenEstimatorTokenizer } from "@exaix/core/func";
+import { AiTokenEstimatorTokenizer, extractKeywords, renderSkillEntry } from "@exaix/core/func";
 import { ConfigSchema } from "../../packages/schemas/src/config.ts";
 import { resolveToolsRoundPolicy } from "../../packages/schemas/src/tools_round_policy.ts";
 import type { IPortalPermissions } from "../../packages/schemas/src/portal_permissions.ts";
@@ -30,7 +30,6 @@ import { readOnlyEditorTools } from "../../packages/tool-runtime/src/tool_schema
 import { canonicalizeForRegistry } from "../../packages/tool-runtime/src/tool_call_canonicalizer.ts";
 import { ToolRegistry } from "../../packages/tool-runtime/src/tool_registry.ts";
 import { resolveEffectiveSkillTools } from "../../packages/execution/src/skill_tools_derivation.ts";
-import { extractKeywords, renderSkillEntry } from "@exaix/core/func";
 import { parseSkillSnapshot, SkillsService, skillToContextEntry } from "@exaix/core/skills";
 import { buildNativeToolDefinitions } from "../../packages/execution/src/native_tool_turns.ts";
 import { PlanningToolLoop } from "../../packages/execution/src/planning_tool_loop.ts";
@@ -45,7 +44,6 @@ import { AnalysisMode, type EnhancedRequest, type IRequestAnalysisContext } from
 import { checkPortalOperationAllowed } from "../../packages/portal/src/portal_permissions.ts";
 import { buildOpenAiMessages } from "../../packages/ai/src/provider_common_utils.ts";
 import type { OpenAIResponse } from "../../packages/ai/src/provider_common_utils.ts";
-import type { IGenerateResult, IProviderToolCall } from "@exaix/ai/providers";
 import type {
   IModelOptions,
   IModelProvider,
@@ -55,12 +53,12 @@ import type {
 } from "../../packages/ai/src/types.ts";
 import { ensureProviderRegistryInitialized } from "../../packages/ai/src/provider_factory.ts";
 import { ProviderRegistry } from "../../packages/ai/src/provider_registry.ts";
+import { assistantArtifactOf, type IGenerateResult, type IProviderToolCall } from "@exaix/ai/providers";
 import {
   hashPrompt,
   type IRecordedResponse,
   MockLLMProvider,
 } from "../../packages/ai/src/providers/mock_llm_provider.ts";
-import { assistantArtifactOf } from "@exaix/ai/providers";
 import {
   createCompatibleChatRequestInit,
   validateCompatibleResponse,
