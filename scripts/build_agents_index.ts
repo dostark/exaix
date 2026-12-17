@@ -155,8 +155,12 @@ export async function buildIndex(includeSubmodule = false, outDir = AGENTS_DIR):
 /** Runs `deno fmt` over the given generated files; ignores failures. */
 async function formatGenerated(paths: string[]): Promise<void> {
   try {
-    await new Deno.Command("deno", { args: ["fmt", ...paths], stdout: "null", stderr: "null" })
-      .output();
+    await new Deno.Command("deno", {
+      args: ["fmt", ...paths],
+      env: { LD_LIBRARY_PATH: "" },
+      stdout: "null",
+      stderr: "null",
+    }).output();
   } catch {
     // deno fmt not available in this environment — generated files stay as-written.
   }
