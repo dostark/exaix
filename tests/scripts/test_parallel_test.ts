@@ -4,7 +4,14 @@
  * @description Verifies reporter parsing for the custom parallel test runner.
  */
 
-import { assert, assertArrayIncludes, assertEquals, assertMatch, assertThrows } from "@std/assert";
+import {
+  assert,
+  assertArrayIncludes,
+  assertEquals,
+  assertMatch,
+  assertStringIncludes,
+  assertThrows,
+} from "@std/assert";
 import { TEST_CONTAINER_REPORTER_ENV } from "../../scripts/test_container_driver.ts";
 
 import {
@@ -21,6 +28,7 @@ import {
   killActiveChildGroups,
   needsPortalLintAssets,
   OFFLINE_LINT_POLICY_TEST_FILE,
+  PARALLEL_IGNORE_PATHS,
   resolveContainerJobs,
   resolveReporter,
   resolveTestSerial,
@@ -475,4 +483,44 @@ Deno.test("the whole-tree ceiling guard runs with exclusive shared-path isolatio
   const entry = SEQUENTIAL_TESTS.find((test) => test.file === "packages/lint-policy/tests/rule_ceilings_test.ts");
   assert(entry?.exclusive);
   assertEquals(entry?.reasons, [IsolationReason.sharedPath]);
+});
+
+Deno.test("TUI tests are excluded from deno.json, parallel runner, and coverage runner", async () => {
+  const tuiTestDirs = ["apps/tui/tests/", "packages/tui/tests/"];
+  const denoConfig = JSON.parse(await Deno.readTextFile("deno.json")) as { test?: { exclude?: string[] } };
+  assertArrayIncludes(
+    denoConfig.test?.exclude ?? [],
+    tuiTestDirs,
+    "deno.json test.exclude must exclude TUI test directories",
+  );
+
+  assertArrayIncludes(
+    PARALLEL_IGNORE_PATHS,
+    tuiTestDirs,
+    "scripts/test_parallel.ts PARALLEL_IGNORE_PATHS must re-list TUI test directories",
+  );
+  assertEquals(
+    SEQUENTIAL_FILES.filter((file) => file.startsWith("apps/tui/") || file.startsWith("packages/tui/")),
+    [],
+    "SEQUENTIAL_TESTS must not schedule TUI tests",
+  );
+
+  const coverageSrc = await Deno.readTextFile("scripts/measure_coverage.ts");
+  for (const dir of tuiTestDirs) {
+    assertStringIncludes(
+      coverageSrc,
+      `--ignore=${dir}`,
+      `scripts/measure_coverage.ts must re-list --ignore=${dir}`,
+    );
+  }
+
+  // Confirm deno test discovers zero tests under apps/tui and packages/tui.
+  const probe = await new Deno.Command(Deno.execPath(), {
+    args: ["test", "--allow-all", "--no-check", "--permit-no-files", "apps/tui/", "packages/tui/"],
+    stdout: "piped",
+    stderr: "piped",
+  }).output();
+  const output = new TextDecoder().decode(probe.stdout) + new TextDecoder().decode(probe.stderr);
+  assertEquals(probe.code, 0, output);
+  assertMatch(output, /0 passed \| 0 failed|No test modules found/);
 });

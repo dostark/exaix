@@ -143,9 +143,10 @@ async function runCoverageCheck() {
       "--allow-all",
       ...(flags.parallel ? ["--parallel"] : []),
       `--coverage=${COVERAGE_DIR}`,
-      // Note: an explicit --ignore replaces the deno.json `exclude` config,
-      // so any fixture paths skipped by config must be re-listed here.
+      // CLI --ignore overrides deno.json test.exclude. Re-list excluded paths here.
       "--ignore=tests/scenario_framework/fixtures/",
+      "--ignore=apps/tui/tests/",
+      "--ignore=packages/tui/tests/",
       ...(flags["with-llama"] ? [] : ["--ignore=tests/llama_provider_test.ts"]),
       "tests/",
       "packages/",

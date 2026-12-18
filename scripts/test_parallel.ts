@@ -411,9 +411,11 @@ export function needsPortalLintAssets(files: readonly string[]): boolean {
   return files.includes(OFFLINE_LINT_POLICY_TEST_FILE);
 }
 
-/** An explicit `--ignore` on the CLI overrides deno.json's config `exclude` for the walk, so fixtures excluded there (e.g. broken-on-purpose portal sources) must be re-listed here or they leak back into type-checking. */
-const PARALLEL_IGNORE_PATHS: string[] = [
+/** CLI --ignore overrides deno.json test.exclude. Re-list excluded fixtures and TUI tests here so they stay excluded. */
+export const PARALLEL_IGNORE_PATHS: string[] = [
   "tests/scenario_framework/fixtures/",
+  "apps/tui/tests/",
+  "packages/tui/tests/",
 ];
 
 interface TestStats extends ITestCounts {

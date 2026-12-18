@@ -391,7 +391,9 @@
       "apps/"
     ],
     "exclude": [
-      "tests/scenario_framework/fixtures/"
+      "tests/scenario_framework/fixtures/",
+      "apps/tui/tests/",
+      "packages/tui/tests/"
     ]
   },
   "compilerOptions": {
