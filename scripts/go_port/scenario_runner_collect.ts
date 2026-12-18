@@ -720,12 +720,20 @@ async function collectScenarioRunner(
   ];
 }
 
+function isJsonRecord(value: unknown): value is Record<string, JSONValue> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function isJsonString(value: unknown): value is string {
+  return typeof value === "string";
+}
+
 async function readCollectorRequest(
   path?: Opt<string, Reason.OptionalInput>,
 ): Promise<ICollectorRequest> {
   if (path === undefined) return {};
   const raw: JSONValue = JSON.parse(await Deno.readTextFile(path));
-  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+  if (!isJsonRecord(raw)) {
     throw new Error("collector request must be a JSON object");
   }
   const unknown = Object.keys(raw).find((key) => key !== "scenarios");
@@ -737,7 +745,7 @@ async function readCollectorRequest(
   }
   const ids: string[] = [];
   for (const id of scenarios) {
-    if (typeof id !== "string" || id.trim() === "" || id !== id.trim()) {
+    if (!isJsonString(id) || id.trim() === "" || id !== id.trim()) {
       throw new Error("collector request scenarios must be a list of scenario ids");
     }
     ids.push(id);

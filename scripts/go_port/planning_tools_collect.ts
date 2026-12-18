@@ -140,14 +140,22 @@ function makeLogger(rows: IJournalRow[]): IEventLogger {
   return logger;
 }
 
+function isJsonString(value: unknown): value is string {
+  return typeof value === "string";
+}
+
+function isJsonRecord(value: unknown): value is Record<string, JSONValue> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
 function sanitizeValue(value: JSONValue, fixtureRoot: string): JSONValue {
-  if (typeof value === "string") {
+  if (isJsonString(value)) {
     return value.replaceAll(fixtureRoot, FIXTURE_ROOT_PLACEHOLDER);
   }
   if (Array.isArray(value)) {
     return value.map((item) => sanitizeValue(item, fixtureRoot));
   }
-  if (value !== null && typeof value === "object") {
+  if (isJsonRecord(value)) {
     const out: Record<string, JSONValue> = {};
     for (const [k, v] of Object.entries(value)) {
       out[k] = sanitizeValue(v, fixtureRoot);
@@ -254,6 +262,7 @@ function buildRoundPolicyCases(): JSONValue[] {
       tools: entry.tools,
       planning: entry.planning,
     });
+    // SAFETY: ConfigSchema has parsed tools into JSON values and jsonClone copies them.
     const effectiveTools: Record<string, JSONValue> = jsonClone(cfg.tools) as Record<string, JSONValue>;
     for (const ov of entry.overrides) {
       if (ov.key.startsWith("tools.") && ov.value !== null) {
@@ -421,11 +430,13 @@ async function buildConfinementAndCapCases(
     modelId: MODEL_GPT5,
     generate: () => Promise.reject(new Error("unused")),
   });
+  // SAFETY: PlanningToolLoop declares assertWithinPortal with the params, alias, and root signature cast here.
   const assertWithinPortal = Reflect.get(loop, "assertWithinPortal") as (
     params: Record<string, JSONValue>,
     alias: string,
     root: string,
   ) => Promise<string | undefined>;
+  // SAFETY: PlanningToolLoop declares capToTokenLimit with the text and maxTokens signature cast here.
   const capToTokenLimit = Reflect.get(loop, "capToTokenLimit") as (
     text: string,
     maxTokens: number,
@@ -466,6 +477,7 @@ async function buildConfinementAndCapCases(
     modelId: "unknown-model-id",
     generate: () => Promise.reject(new Error("unused")),
   });
+  // SAFETY: PlanningToolLoop.capToTokenLimit keeps the same signature on unknownLoop.
   const unknownCap = Reflect.get(unknownLoop, "capToTokenLimit") as (
     text: string,
     maxTokens: number,
@@ -841,6 +853,7 @@ function buildCompatibleChatToolsFile(): IRecordedFile {
     }],
     usage: { prompt_tokens: 40, completion_tokens: 15, total_tokens: 55 },
   };
+  // SAFETY: the fixture response sets choices to an array of JSON objects. This reads the first choice.
   const validToolCallChoice = (validToolCallResponse.choices as JSONValue[])[0] as Record<string, JSONValue>;
   const responseCases: Array<{
     readonly id: string;
@@ -1304,6 +1317,7 @@ async function recordSkillMatchCase(
   const rows: IJournalRow[] = [];
   const service = new SkillsService(
     { blueprintSkillsDir: dir },
+    // SAFETY: SkillsService accepts an undefined root service in this reference fixture.
     undefined as never,
     {
       maxSkillsPerRequest: settings.max_per_request,
@@ -1321,10 +1335,13 @@ async function recordSkillMatchCase(
   if (matchCase.request.tags !== undefined) request.tags = jsonClone(matchCase.request.tags);
   if (matchCase.request.task_type !== undefined) request.taskType = matchCase.request.task_type;
   if (matchCase.request.file_paths !== undefined) request.filePaths = jsonClone(matchCase.request.file_paths);
+  // SAFETY: the fixture request and skill context contain the fields that SkillsService reads.
   const result = await service.matchSkills(request as never, SKILL_MATCH_CONTEXT as never);
+  // SAFETY: listSkills ignores its root argument and this fixed skill context matches the schema.
   const loaded = await service.listSkills(undefined, SKILL_MATCH_CONTEXT as never);
   const loadedByName = new Map(loaded.map((skill) => [skill.name, skill]));
   const eventRow = rows.find((row) => row.action === "skills.match_completed");
+  // SAFETY: the skills.match_completed logger payload is the JSON object recorded above.
   const payload = eventRow?.payload as Record<string, JSONValue> | null | undefined;
   if (!payload) throw new Error(`${matchCase.id}: missing skills.match_completed row`);
   const expectedMatches = result.matches.map((match) => ({
@@ -1407,6 +1424,7 @@ async function fallbackKeywordsOf(
     name,
     path: name,
     project: null,
+    // SAFETY: the fixture skill root uses the user source literal expected by parseSkillSnapshot.
     source: "user" as never,
     scope: MemoryScope.GLOBAL,
   };
@@ -1526,31 +1544,32 @@ async function readGrepVersion(): Promise<string> {
 
 function normalizeReadToolResult(tool: string, result: IToolResult, fixtureRoot: string): JSONValue {
   const cloned = sanitizeValue(jsonClone(result), fixtureRoot);
-  if (cloned && typeof cloned === "object" && !Array.isArray(cloned) && cloned.data) {
-    if (tool === ToolName.LIST_DIRECTORY && typeof cloned.data === "object" && !Array.isArray(cloned.data)) {
-      const entries = cloned.data.entries;
-      if (Array.isArray(entries)) {
-        entries.sort((a, b) => {
-          const left = String((a as Record<string, JSONValue>).name ?? "");
-          const right = String((b as Record<string, JSONValue>).name ?? "");
-          return left < right ? -1 : left > right ? 1 : 0;
-        });
-      }
-    } else if (tool === ToolName.SEARCH_FILES && typeof cloned.data === "object" && !Array.isArray(cloned.data)) {
-      const files = cloned.data.files;
-      if (Array.isArray(files)) {
-        files.sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0));
-      }
-    } else if (tool === ToolName.GREP_SEARCH && Array.isArray(cloned.data)) {
-      cloned.data.sort((a, b) => {
-        const left = a as Record<string, JSONValue>;
-        const right = b as Record<string, JSONValue>;
-        const lf = String(left.file ?? "");
-        const rf = String(right.file ?? "");
-        if (lf !== rf) return lf < rf ? -1 : 1;
-        return Number(left.line ?? 0) - Number(right.line ?? 0);
+  if (!isJsonRecord(cloned) || !cloned.data) return cloned;
+  if (tool === ToolName.LIST_DIRECTORY && isJsonRecord(cloned.data)) {
+    const entries = cloned.data.entries;
+    if (Array.isArray(entries)) {
+      entries.sort((a, b) => {
+        const leftValue = isJsonRecord(a) ? a.name : undefined;
+        const rightValue = isJsonRecord(b) ? b.name : undefined;
+        const left = String(leftValue ?? "");
+        const right = String(rightValue ?? "");
+        return left < right ? -1 : left > right ? 1 : 0;
       });
     }
+  } else if (tool === ToolName.SEARCH_FILES && isJsonRecord(cloned.data)) {
+    const files = cloned.data.files;
+    if (Array.isArray(files)) {
+      files.sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0));
+    }
+  } else if (tool === ToolName.GREP_SEARCH && Array.isArray(cloned.data)) {
+    cloned.data.sort((a, b) => {
+      const left = isJsonRecord(a) ? a : {};
+      const right = isJsonRecord(b) ? b : {};
+      const lf = String(left.file ?? "");
+      const rf = String(right.file ?? "");
+      if (lf !== rf) return lf < rf ? -1 : 1;
+      return Number(left.line ?? 0) - Number(right.line ?? 0);
+    });
   }
   return cloned;
 }
@@ -1731,6 +1750,7 @@ async function withFixedAnalysisClock<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 function fixedAnalysisResult<T>(value: T): T {
+  // SAFETY: the JSON round-trip keeps the analysis shape and only metadata.analyzedAt is replaced.
   const cloned = JSON.parse(JSON.stringify(value)) as T & { metadata?: { analyzedAt?: string } };
   if (cloned.metadata !== undefined) {
     cloned.metadata.analyzedAt = ANALYSIS_FIXED_NOW;
@@ -1740,7 +1760,9 @@ function fixedAnalysisResult<T>(value: T): T {
 
 function analysisHeuristicSnapshot(partial: Partial<IRequestAnalysis>, score: number): JSONValue {
   return {
+    // SAFETY: complexity is a string field on the analysis record and JSONValue accepts it.
     complexity: (partial.complexity ?? "") as JSONValue,
+    // SAFETY: taskType is a string field on the analysis record and JSONValue accepts it.
     task_type: (partial.taskType ?? "") as JSONValue,
     referenced_files: jsonClone(partial.referencedFiles ?? []),
     ambiguities: jsonClone(partial.ambiguities ?? []),
@@ -1924,7 +1946,9 @@ async function buildFallbackCases(): Promise<JSONValue[]> {
   const out: JSONValue[] = [];
   for (const testCase of cases) {
     const { provider } = analysisScriptedProvider([{ kind: "error", message: "network error" }]);
+    // SAFETY: the scripted provider and validator match the LlmAnalyzer constructor contracts.
     const analyzer = new LlmAnalyzer(provider as never, createOutputValidator({ autoRepair: false }) as never);
+    // SAFETY: the fallback case passes an empty analysis context that analyze reads safely.
     const result = fixedAnalysisResult(await analyzer.analyze(testCase.text, {} as never));
     out.push({ id: testCase.id, text: testCase.text, expected_json: JSON.stringify(result, null, 2) });
   }
@@ -2054,6 +2078,7 @@ async function buildApplyAnalysisCases(): Promise<JSONValue[]> {
       filePaths: [...spec.file_paths],
       context: {},
     };
+    // SAFETY: the probe request object contains every field that applyAnalysisToRequest reads.
     applyAnalysisToRequest(request as never, analysis);
     out.push({
       id: spec.id,

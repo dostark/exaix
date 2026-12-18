@@ -26,6 +26,23 @@ async function recordInto(snapshot: string, target: string): Promise<void> {
   await writePlanningToolsReference(snapshot, target);
 }
 
+const GREP_VERSION_LINE = /^ {2}"grep_version": "grep \(GNU grep\) \d+(?:\.\d+)*",$/m;
+const READ_TOOLS_DIGEST_LINE = /^ {4}"read_tools\.json": "[0-9a-f]+",\n/m;
+
+function comparableReference(name: string, text: string): string {
+  if (name === "read_tools.json") {
+    // Runner GNU grep versions vary. Compare recorded behavior with this version field normalized.
+    assert(GREP_VERSION_LINE.test(text), "read_tools.json records a GNU grep version");
+    return text.replace(GREP_VERSION_LINE, '  "grep_version": "grep (GNU grep) <version>",');
+  }
+  if (name === "manifest.json") {
+    // The read_tools digest follows the normalized version field above.
+    assert(READ_TOOLS_DIGEST_LINE.test(text), "manifest.json records the read_tools.json digest");
+    return text.replace(READ_TOOLS_DIGEST_LINE, "");
+  }
+  return text;
+}
+
 async function entries(dir: string): Promise<string[]> {
   return (await Array.fromAsync(Deno.readDir(dir))).map((entry) => entry.name).sort();
 }
@@ -39,8 +56,8 @@ Deno.test("go-port-planning-tools-reference: the frozen snapshot reproduces the 
       await recordInto(snapshot, target);
       for (const name of [...PLANNING_TOOLS_GROUPS, MANIFEST]) {
         assertEquals(
-          await Deno.readTextFile(join(target, name)),
-          await Deno.readTextFile(join(COMMITTED_DIR, name)),
+          comparableReference(name, await Deno.readTextFile(join(target, name))),
+          comparableReference(name, await Deno.readTextFile(join(COMMITTED_DIR, name))),
           `${run} ${name}`,
         );
       }
