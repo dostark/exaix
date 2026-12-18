@@ -10,7 +10,7 @@ scope: dev
 title: "Pre-Gap Analysis Skill (#review-phase-plan)"
 description: Pre-implementation gap analysis of a phase planning document — finds ambiguities, missing contracts, and security risks before coding starts
 short_summary: "Review a phase plan against source, security, tests, reachability, and step workload; identify overloaded steps and specify bounded splits."
-version: "1.15.0"
+version: "1.15.1"
 topics: [
   "planning",
   "gap-analysis",
@@ -406,7 +406,9 @@ it. Verify the rows and add the missing ones. For each outcome, check every cate
 Each row names the planned test that fails when the case breaks the outcome. A row with no
 planned test is a 🟡 Feasibility gap when the behavior is undecided and a 🟠 Testing gap when
 only the test is missing. A category that does not apply to an outcome says why in one line.
-#review-phase-code Phase 1b runs the same matrix against the code.
+Every named test in the matrix resolves to an existing test or a Planned Tests entry whose
+description covers that row's adversarial case. #review-phase-code Phase 1b runs the same
+matrix against the code.
 
 ```markdown
 ## Falsification Matrix
@@ -434,6 +436,11 @@ its own level before `###` (🟠 Conceptual, esp. Executive Summary / Current St
 Technical Architecture / Security Constraints; write content, don't remove sub-sections).
 Test coverage specified: named unit + integration, edge cases, error paths. §3D doc step
 per interface/schema/CLI change. Interface export paths named. Missing constants flagged.
+Documented sets: when a step updates a reference table or command list, anchor it to the code
+declaration for the full set (constants, union or switch, CLI registration) and compare every
+member, not only new values. Production wrapper: a planned test for a production wrapper,
+decorator or seam drives the production implementation, not a test-local facsimile, and
+covers each wrapped success path, each error-discard path and state retained across a failure.
 
 ### Phase 4A — Step Scope & Workload Balance
 
@@ -479,7 +486,10 @@ does `tests/scenario_framework/` need new/updated coverage?
 ### Phase 6 — Security Feasibility
 
 Per step touching input, FS, auth, secrets, network, process, shared state: apply the nine
-checklist items. Findings are 🔒, triaged above 🟡.
+checklist items. Findings are 🔒, triaged above 🟡. Every read of a peer- or operator-selected
+path requires a named byte bound, a timeout or context, a regular-file check and an open that
+cannot block after that check (non-blocking flags or a rooted handle); the planned test covers
+oversized or non-regular input and a stat/open swap race.
 
 ### Phase 7 — Traceability & Configurability
 

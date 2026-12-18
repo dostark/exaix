@@ -11,7 +11,7 @@ scope: dev
 title: "Remediate Code Gaps Skill (#remediate-code-gaps)"
 description: Consumes review-phase-code gap findings and edits source code to close each gap — re-runs tests and commits
 short_summary: "Edits source files to close code-level gaps identified by review-phase-code, then re-runs tests and creates a structured commit."
-version: "1.2.1"
+version: "1.2.2"
 topics: ["planning", "gap-analysis", "remediation", "tdd", "code-quality"]
 qwen_skill: remediate-code-gaps
 ---
@@ -24,10 +24,15 @@ Key points
 - Per gap: read the affected source, then edit it to satisfy the gap's Resolution (the
   remediation step added by review-phase-code).
 - TDD: new behavior → write the test first, then implement.
-- Do NOT rewrite the remediation step's Actions/notes — review-phase-code owns those. The
-  ONLY plan-doc edit is marking its Success Criteria / Planned Tests done:
+- Do NOT rewrite the remediation step's Actions/notes — review-phase-code owns those.
+  Except for a plan-text reconciliation that a remediation step's Actions explicitly require
+  (for example updated matrix citations or evidence wording), the ONLY plan-doc edit is
+  marking its Success Criteria / Planned Tests done:
   `- ✅ <text> → `<staged-path>`` (or `- ⚠️ deferred <text> → `<LedgerSymbol>` + a
   Reachability Ledger row). This is a plan-step completion → the plan-step commit gate.
+- When a remediation adds or strengthens a test cited by the Falsification Matrix or a
+  State × Trigger matrix, update the affected rows in the same plan-step commit so each row
+  cites the test that fails on its adversarial case.
 - Done: re-run affected tests, CI gates, then commit submodule plan doc + parent source via
   `scripts/commit_plan_step.ts <msg> --commit` (`plan: <doc>#<remediation-step-N>`). No
   `- [ ]` may remain in a claimed remediation step.
