@@ -523,4 +523,16 @@ Deno.test("TUI tests are excluded from deno.json, parallel runner, and coverage 
   const output = new TextDecoder().decode(probe.stdout) + new TextDecoder().decode(probe.stderr);
   assertEquals(probe.code, 0, output);
   assertMatch(output, /0 passed \| 0 failed|No test modules found/);
+
+  const unslop = JSON.parse(await Deno.readTextFile("unslop.config.json")) as {
+    rules?: Record<string, { options?: { manifest?: { extraEntries?: string[] } } }>;
+  };
+  const extraEntries = unslop.rules?.["unused-files"]?.options?.manifest?.extraEntries ?? [];
+  for (const pattern of ["packages/tui/tests/**", "apps/tui/tests/**"]) {
+    assertArrayIncludes(
+      extraEntries,
+      [pattern],
+      "unslop.config.json must keep excluded TUI tests as legacy manifest entries",
+    );
+  }
 });
