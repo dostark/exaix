@@ -1745,7 +1745,9 @@
             "unslop-ts/examples/**",
             "unslop-ts/scripts/*.mjs",
             "unslop-ts/tests/fixtures/**",
-            "unslop-ts/tests_node/hosts/*.mjs"
+            "unslop-ts/tests_node/hosts/*.mjs",
+            "packages/tui/tests/**",
+            "apps/tui/tests/**"
           ],
           "referenceGlobs": [
             ".github/**/*.yml",
