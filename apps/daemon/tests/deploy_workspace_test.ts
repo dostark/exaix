@@ -18,6 +18,7 @@ import {
   DEPLOYED_SCRIPT_FILES,
   deployLintPolicies,
   installLintPolicyDir,
+  parseDeployArgs,
   stripDevOnlyConfig,
   verifyLintPolicyDir,
 } from "../../../scripts/deploy_workspace.ts";
@@ -42,6 +43,12 @@ function parallelSafeTest(
 const __dirname = dirname(fromFileUrl(import.meta.url));
 const REPO_ROOT = join(__dirname, "..", "..", "..");
 const _paths = getDefaultPaths(REPO_ROOT);
+
+/** The Deno cache of this process, so a child with a temporary HOME does not download again. */
+async function denoDir(): Promise<string> {
+  const info = await new Deno.Command(Deno.execPath(), { args: ["info", "--json"], stdout: "piped" }).output();
+  return JSON.parse(new TextDecoder().decode(info.stdout)).denoDir;
+}
 
 parallelSafeTest("deploy_workspace.ts --no-run creates deploy files", async () => {
   const tmp = await Deno.makeTempDir({ prefix: "exaix-deploy-test-" });
@@ -620,5 +627,50 @@ parallelSafeTest("redeploy-failure-preserves-assets", async () => {
   } finally {
     await Deno.remove(source, { recursive: true });
     await Deno.remove(dest, { recursive: true });
+  }
+});
+
+parallelSafeTest("fix(deploy): --destination selects the output directory", async () => {
+  const home = await Deno.makeTempDir({ prefix: "exaix-deploy-home-" });
+  const dest = await Deno.makeTempDir({ prefix: "exaix-deploy-flag-" });
+  try {
+    const res = await new Deno.Command(Deno.execPath(), {
+      args: ["run", "-A", join(REPO_ROOT, "scripts", "deploy_workspace.ts"), "--destination", dest, "--no-run"],
+      cwd: REPO_ROOT,
+      // HOME holds the default destination, so a regression cannot write to the real home directory.
+      env: { HOME: home, DENO_DIR: await denoDir() },
+      stdout: "piped",
+      stderr: "piped",
+    }).output();
+    assertEquals(res.code, 0, new TextDecoder().decode(res.stderr));
+    assert(await exists(join(dest, "deno.json")), "the deploy must write to --destination");
+    assertFalse(await exists(join(home, "Exaix")), "the default destination must stay unused");
+  } finally {
+    await Deno.remove(home, { recursive: true });
+    await Deno.remove(dest, { recursive: true });
+  }
+});
+
+Deno.test("fix(deploy): the destination comes from the flag, the positional argument, or the default", () => {
+  const home = "/home/operator";
+  assertEquals(parseDeployArgs([], home), { destination: join(home, "Exaix"), noRun: false });
+  assertEquals(parseDeployArgs(["--destination", "/srv/a"], home), { destination: "/srv/a", noRun: false });
+  assertEquals(parseDeployArgs(["--destination=/srv/b", "-n"], home), { destination: "/srv/b", noRun: true });
+  assertEquals(parseDeployArgs(["--no-run", "/srv/c"], home), { destination: "/srv/c", noRun: true });
+});
+
+Deno.test("fix(deploy): an argument the script cannot honor stops the deploy", () => {
+  const rejected: [string[], string][] = [
+    [["--destinaton", "/srv/a"], "unknown option: --destinaton"],
+    [["--help"], "unknown option: --help"],
+    [["--destination"], "destination path is empty"],
+    [["--destination", "--no-run"], "destination path is empty"],
+    [[""], "destination path is empty"],
+    [["/srv/a", "--destination", "/srv/b"], "more than one destination"],
+    [["--destination", "/srv/a", "--destination", "/srv/b"], "more than one destination"],
+    [["/srv/a", "/srv/b"], "more than one destination"],
+  ];
+  for (const [args, message] of rejected) {
+    assertThrows(() => parseDeployArgs(args, "/home/operator"), Error, message);
   }
 });

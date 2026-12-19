@@ -18,6 +18,12 @@
 >    (e.g., write "Model Intent CLI flags" not "packages/ai/src/model_resolver.ts")
 > 4. Link to the relevant section in the [User Guide](user_guide/README.md) for detailed docs.
 
+## Unreleased — Deploy Destination Fix
+
+### Fixed
+
+- The workspace deploy script now writes to the directory given with `--destination` instead of `~/Exaix`, and it stops on an unknown option or a second destination (see [Installation & Deployment](user_guide/getting-started.md#installation--deployment)).
+
 ## Unreleased — Phase 239 (exactl Output, Exit-Code and Help Contracts)
 
 ### Added
