@@ -10,7 +10,7 @@ scope: dev
 title: "Post-Gap Analysis Skill (#review-phase-code)"
 description: Deep post-implementation review of a phase planning document — verifies what was built against the plan, delegates code quality review to #review-code, finds gaps, and writes remediation steps back into the document
 short_summary: "Deep review of an existing phase planning document: checks implementation against plan, delegates code quality to #review-code, finds gaps, and writes remediation steps back into the document."
-version: "1.10.0"
+version: "1.10.1"
 topics: [
   "planning",
   "gap-analysis",
@@ -176,6 +176,11 @@ mean the check never ran. Verify a seeded violation fails through the real entry
 For generated or installed artifacts, compare the producer revision and configuration with the
 current inputs: checksums prove integrity, not freshness. Run the deployed consumer against a
 known violation rather than treating a valid manifest as proof of current behavior.
+
+When a plan cites a recorded replay or witness artifact, compare its recorded file set,
+digests, counts and proof results with the committed step commit. A record produced from a
+superseded file set or implementation is stale: record it as an `evidence` gap and require a
+fresh replay on the committed implementation.
 
 ### Phase 2a — Semantic Value Verification
 
@@ -394,6 +399,12 @@ let no other step's `depends_on` name it.
    Bands: Strong ≥ 80, Adequate 65–79, Weak 50–64, Poor < 50. `RR = M / N`. The escape rate
    is post-implementation gaps divided by all gaps of the phase. Implementation fidelity is
    the weighted `impl` gaps per original step. It is not part of `O`.
+1. Closing-record check. Before reporting `✅ IMPLEMENTATION COMPLETE` and before any closing
+   commit sets `COMPLETED`, verify the committed plan contains the appended
+   `## Post-Gap Analysis`, `### Required Outcome & Falsification Matrix`, `### Gap Summary`,
+   the delegated `#review-code` report, and the Outcome row in `## Planning Quality`. Read the
+   committed document; a claim that a section was appended is not proof, and a missing section
+   reopens the phase.
 1. Run markdown lint.
 
 ## Output format
