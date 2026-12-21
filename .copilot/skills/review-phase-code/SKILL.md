@@ -10,7 +10,7 @@ scope: dev
 title: "Post-Gap Analysis Skill (#review-phase-code)"
 description: Deep post-implementation review of a phase planning document — verifies what was built against the plan, delegates code quality review to #review-code, finds gaps, and writes remediation steps back into the document
 short_summary: "Deep review of an existing phase planning document: checks implementation against plan, delegates code quality to #review-code, finds gaps, and writes remediation steps back into the document."
-version: "1.10.1"
+version: "1.10.2"
 topics: [
   "planning",
   "gap-analysis",
@@ -151,6 +151,12 @@ criteria, and add the rows the plan missed:
 | --------------------- | ------------------------------------------ | --------------------- | ----------- |
 | <observable property> | <real call path / stored value / consumer> | <the way it can fail> | ✅ / gap ID |
 
+Record independent findings before reading the delegated `#review-code` report; mark each gap
+`own` or `delegated` in the Post-Gap Analysis. Verify each Falsification Matrix cell the same
+way: the named test must assert the concrete adversarial input and outcome; a shared or
+generic test name that does not name the case, or an assertion that would stay green when the
+case breaks, is a gap.
+
 Use outcomes materially implied by the phase's problem statement, executive summary, goal,
 interfaces, or metrics. Example adversarial cases: cancellation, abandonment, and early exit for a
 lifecycle; partial completion for multi-stage; invalid-but-well-typed value for a
@@ -178,9 +184,16 @@ current inputs: checksums prove integrity, not freshness. Run the deployed consu
 known violation rather than treating a valid manifest as proof of current behavior.
 
 When a plan cites a recorded replay or witness artifact, compare its recorded file set,
-digests, counts and proof results with the committed step commit. A record produced from a
-superseded file set or implementation is stale: record it as an `evidence` gap and require a
-fresh replay on the committed implementation.
+`overlay_digest`, `implementation_line_count`, `proof_ratio` (or `N/A — <reason>` when no formal
+surface exists), `plan_revision`/`plan_digest`, commands/results and proof results with the
+committed closure (`git show`/`git diff`). Recompute the recorded digest method (for Direction 1,
+sorted `path:sha256(file bytes)` lines with a trailing newline) and confirm it matches. A record
+produced from a superseded file set or implementation is stale: record it as an `evidence` gap
+and require a fresh replay on the committed implementation.
+
+Check each step's recorded evidence against the command output: it names the exact command,
+exit status and observed pass/fail/skip counts; a bare "passed" or missing count is an evidence
+gap.
 
 ### Phase 2a — Semantic Value Verification
 
@@ -222,6 +235,13 @@ intentional divergence needs an Architecture-Note justification or it is undersp
 
 Check every step has all §F sub-sections and §3D doc compliance.
 
+Reconcile the plan's symbol and file inventory with the committed diff: every symbol, file and
+test named in Interfaces, Key Files, Actions and the Reachability Ledger exists with the named
+role (or the plan says it was replaced); every shipped helper or test beyond the Planned Tests
+appears in actions or evidence; and each Ledger `Added in` names the introducing commit. A
+missing or renamed symbol, an unlisted shipped test/helper, or a misattributed Ledger row is a
+gap.
+
 ### Phase 4 — Scenario Framework Coverage
 
 For flow-affecting steps: verify scenarios exercise the behavior, check assertions, decide
@@ -256,9 +276,12 @@ with no `@visible` awareness → 🔵 Conceptual.
 
 ### Phase 7 — Code Quality Review
 
-Delegated to `#review-code`. Run it on every touched source file; a finding INTRODUCED by
+Read the delegated `#review-code` report only after the independent Phase 1b and Phases 2–6 pass
+has recorded its own findings; mark each gap `own` or `delegated`. Delegated to `#review-code`.
+Run it on every touched source file; a finding INTRODUCED by
 this phase's implementation is a gap classified per below — use #review-code's report, do
-not re-evaluate. A phase whose status says "review-code pending" is not closeable. Record the
+not re-evaluate. Verify each delegated finding against the code before writing it as a gap. A
+phase whose status says "review-code pending" is not closeable. Record the
 delegated report in the Post-Gap Analysis, or leave both status fields open.
 
 ### Phase 8 — Gap Classification
@@ -283,9 +306,11 @@ correct implementation of the plan as written still have this gap?
 | `impl`     | No. The plan was clear and the code diverged. Quote the plan text that the code did not follow. |
 
 **Missed by.** Tag each `plan` and `evidence` gap in the Gap Summary `Missed by` column with
-the #review-phase-plan check that should have found it before implementation:
-`review-phase-plan Phase <n>` when that phase's checklist covers the case and the review
-read past it, or `no check` when no checklist item covers it. Write `—` for an `impl` gap.
+the process check that should have found it: `review-phase-plan Phase <n>` only when the
+approved plan text, contract or test plan already carried the defect and the review read past
+it; for a later evidence record, step note, witness freshness or closing record produced after
+approval, name the owning later check (`next-steps` step 14a, `review-phase-code` Phase 2, the
+closing stage) instead. Use `no check` when no rule covers it. Write `—` for an `impl` gap.
 Each `no check` row is a mandatory skill patch in #self-improvement-retro.
 
 **Documented sets.** For every set of values that the code defines and a document lists

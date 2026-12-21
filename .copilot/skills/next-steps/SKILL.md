@@ -13,7 +13,7 @@ scope: dev
 title: "Next-Steps Skill (#next-steps)"
 description: Run plan-driven TDD step-by-step workflow with CI gates and per-step commits
 short_summary: "Prompt for iterating through exaix-dev-docs/planning/ steps one-by-one using TDD red-green-refactor with CI gates and commits."
-version: "1.8.0"
+version: "1.8.1"
 topics: ["tdd", "red-green-refactor", "planning", "steps", "ci", "commits", "reachability", "traceability"]
 qwen_skill: next-steps
 ---
@@ -157,7 +157,10 @@ SUCCESS CRITERION VERIFICATION GATE — mandatory, before the doc update
         is trivially visible.
       - Flag NOT MET if neither applies — a blocking gap. Do not commit; surface it.
   14a. Re-read the criteria AFTER implementation and annotate each with evidence
-      (test path:line or source path:line). Unannotatable criterion = step not done.
+      (test path:line or source path:line). Record in the plan step evidence the exact
+      command, exit status and observed pass/fail/skip counts for each RED, GREEN and gate
+      run; a bare "passed" or cached summary is incomplete. Unannotatable criterion = step
+      not done.
 
 REFACTOR + CI gates
   15. deno lint <src> <test>
@@ -374,8 +377,8 @@ Workflow chain (typical):
 ## Output format
 
 1. Step selected and why.
-1. RED evidence (failing test/check output).
-1. GREEN evidence (passing test summary).
+1. RED evidence (failing test/check command, exit status and observed failure counts).
+1. GREEN evidence (passing test/check command, exit status and observed pass/fail/skip counts).
 1. REFACTOR/CI gate results.
 1. Planning doc updates + commit payload.
 

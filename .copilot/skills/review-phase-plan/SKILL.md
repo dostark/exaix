@@ -10,7 +10,7 @@ scope: dev
 title: "Pre-Gap Analysis Skill (#review-phase-plan)"
 description: Pre-implementation gap analysis of a phase planning document — finds ambiguities, missing contracts, and security risks before coding starts
 short_summary: "Review a phase plan against source, security, tests, reachability, and step workload; identify overloaded steps and specify bounded splits."
-version: "1.15.1"
+version: "1.15.2"
 topics: [
   "planning",
   "gap-analysis",
@@ -350,6 +350,12 @@ component, name the schema field, the factory that passes it, and the consumer t
 each one. Require a planned test that sets a non-default value through the real factory and
 observes the effect. A test must also name the observable and a fixture that can produce it.
 
+**Comparison sources and symmetry.** For every validation or refusal branch the plan adds or
+relies on, name the independent source of each compared side; reject a check that compares a
+value with itself or a copy of itself. For each encoder/decoder or client/server pair, compare
+bounds, defaults and refusal sets symmetrically. For every timeout, dial or deadline the plan
+relies on, name its context or deadline source and show it derives from the operation contract.
+
 ### Phase 2C — Side-Effect Audit (codebase-level)
 
 Scan each touched method for: `Deno.env.get/set/delete` (request-time writes = gap;
@@ -407,8 +413,12 @@ Each row names the planned test that fails when the case breaks the outcome. A r
 planned test is a 🟡 Feasibility gap when the behavior is undecided and a 🟠 Testing gap when
 only the test is missing. A category that does not apply to an outcome says why in one line.
 Every named test in the matrix resolves to an existing test or a Planned Tests entry whose
-description covers that row's adversarial case. #review-phase-code Phase 1b runs the same
-matrix against the code.
+description covers that row's adversarial case. Score one cell for each required outcome ×
+applicable Phase 2E category. A cell is covered only when the row quotes the Planned Tests
+sentence that names the concrete adversarial input and the asserted outcome; a shared or generic
+test name that does not name the case, or a row whose test plans no assertion for the case, is
+an uncovered cell and an 🟠 Testing gap. #review-phase-code Phase 1b runs the same matrix
+against the code.
 
 ```markdown
 ## Falsification Matrix
@@ -441,6 +451,9 @@ declaration for the full set (constants, union or switch, CLI registration) and 
 member, not only new values. Production wrapper: a planned test for a production wrapper,
 decorator or seam drives the production implementation, not a test-local facsimile, and
 covers each wrapped success path, each error-discard path and state retained across a failure.
+When a step gives a focused test selector (`--filter`, test name or path), confirm every
+Planned Test name in that step is selected; an unmatched planned test is a gap or is added to
+the selector.
 
 ### Phase 4A — Step Scope & Workload Balance
 
@@ -489,7 +502,11 @@ Per step touching input, FS, auth, secrets, network, process, shared state: appl
 checklist items. Findings are 🔒, triaged above 🟡. Every read of a peer- or operator-selected
 path requires a named byte bound, a timeout or context, a regular-file check and an open that
 cannot block after that check (non-blocking flags or a rooted handle); the planned test covers
-oversized or non-regular input and a stat/open swap race.
+oversized or non-regular input and a stat/open swap race. Authentication and authorization
+identity carries explicit presence: an unset peer identity is distinct from a legitimate zero
+UID or role and fails closed with a planned test. Configured roots opened independently refuse
+overlap at startup; mount-dependent identity limits, crash windows and removal races are named
+as accepted residuals or recovered.
 
 ### Phase 7 — Traceability & Configurability
 
@@ -580,7 +597,7 @@ Severity weights `w`: 🔴 5, 🔒 5, 🟡 3, 🟠 2, 🔵 1.
 |                       | 8   | Reachability       | Fraction of new production symbols with a ledger row that names a wiring step and a call site.                                                                                                                                                                          |
 | G — Grounding         | 12  | Codebase grounding | 12, minus 4 for each unresolved `EXISTS-MISMATCH` or `NOT-FOUND-EXTEND` verdict, minus 2 for each cited path that does not resolve. The minimum is 0.                                                                                                                   |
 |                       | 8   | Requirement cost   | Fraction of new requirements, tools and dependencies with a Requirement Cost row that includes the configuration-only alternative.                                                                                                                                      |
-| F — Falsification     | 15  | Failure modes      | Fraction of required outcomes whose Falsification Matrix rows cover every applicable Phase 2E category, each row with a named planned test.                                                                                                                             |
+| F — Falsification     | 15  | Failure modes      | Fraction of required outcome × applicable Phase 2E category cells whose Falsification Matrix row names a planned test whose Planned Tests description states the concrete adversarial input and asserted outcome; a shared or generic test name without the case covers no cell. |
 | V — Remediation state | 12  | Open gaps          | `12 − min(12, 3 × Σ w)` over the gaps that are open.                                                                                                                                                                                                                    |
 |                       | 8   | Resolution quality | Fraction of resolved gaps whose Resolution names the changed step, decision or test, and whose change you found in the plan text. A deferred decision counts as open. An owner item counts as resolved only when the owner answered or the item names its owning phase. |
 |                       | 5   | No new gaps        | 5, minus 2 for each gap that the last remediation edits introduced. The minimum is 0.                                                                                                                                                                                   |

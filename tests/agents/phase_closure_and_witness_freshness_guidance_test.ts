@@ -11,6 +11,9 @@ import { assertStringIncludes } from "@std/assert";
 const PARENT_SKILL = ".copilot/skills/review-phase-code/SKILL.md";
 const GO_SKILL = "exaix-go/.agents/skills/review-phase-code/SKILL.md";
 const GO_PIPELINE = "exaix-go/.agents/skills/phase-pipeline/SKILL.md";
+const GO_PLAN = "exaix-go/.agents/skills/plan/SKILL.md";
+const GO_REVIEW_PLAN = "exaix-go/.agents/skills/review-phase-plan/SKILL.md";
+const PLANNING_README = "exaix-dev-docs/planning/README.md";
 
 async function normalized(path: string): Promise<string> {
   return (await Deno.readTextFile(path)).replace(/\s+/g, " ");
@@ -36,6 +39,34 @@ Deno.test("Agent docs: review-phase-code checks the committed closing record and
     go,
     "A record from a superseded file set or implementation is stale",
     "Go review-phase-code should reject stale witness records",
+  );
+});
+
+Deno.test("Agent docs: Direction 1 witness records use the canonical fields, digest recipe and pre-Stage-3 refresh", async () => {
+  for (const path of [PLANNING_README, GO_PLAN, GO_REVIEW_PLAN, GO_SKILL]) {
+    const md = await normalized(path);
+    assertStringIncludes(md, "implementation_line_count", `${path} should require the implementation line count`);
+    assertStringIncludes(md, "proof_ratio", `${path} should require the proof ratio`);
+    assertStringIncludes(
+      md,
+      "sorted `path:sha256(file bytes)` lines",
+      `${path} should state the overlay digest recipe`,
+    );
+  }
+  const goSkill = await normalized(GO_SKILL);
+  if (goSkill.includes("closure overlay tar digest")) {
+    throw new Error("review-phase-code must not require a closure overlay tar digest");
+  }
+  const goPipeline = await normalized(GO_PIPELINE);
+  assertStringIncludes(
+    goPipeline,
+    "Pre-Stage-3 witness refresh",
+    "phase-pipeline should schedule a pre-Stage-3 witness refresh",
+  );
+  assertStringIncludes(
+    goPipeline,
+    "fresh Direction 1 replay on the committed closure",
+    "phase-pipeline should require a fresh Direction 1 replay on the committed closure",
   );
 });
 

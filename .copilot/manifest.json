@@ -190,7 +190,7 @@
       "scope": "dev",
       "title": "Pre-Gap Analysis Skill (#review-phase-plan)",
       "short_summary": "Review a phase plan against source, security, tests, reachability, and step workload; identify overloaded steps and specify bounded splits.",
-      "version": "1.15.1",
+      "version": "1.15.2",
       "topics": [
         "planning",
         "gap-analysis",
@@ -609,7 +609,7 @@
       "scope": "dev",
       "title": "Post-Gap Analysis Skill (#review-phase-code)",
       "short_summary": "Deep review of an existing phase planning document: checks implementation against plan, delegates code quality to #review-code, finds gaps, and writes remediation steps back into the document.",
-      "version": "1.10.1",
+      "version": "1.10.2",
       "topics": [
         "planning",
         "gap-analysis",
@@ -697,7 +697,7 @@
       "scope": "dev",
       "title": "Next-Steps Skill (#next-steps)",
       "short_summary": "Prompt for iterating through exaix-dev-docs/planning/ steps one-by-one using TDD red-green-refactor with CI gates and commits.",
-      "version": "1.8.0",
+      "version": "1.8.1",
       "topics": [
         "tdd",
         "red-green-refactor",
