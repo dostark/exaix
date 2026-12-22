@@ -177,8 +177,9 @@ Position in the loop — this skill is the terminal step:
      `🚧 Planning`/`🚧 ... In Progress` indefinitely.
    - **Reconcile `exaix-dev-docs/planning/PHASE_REGISTRY.md` with the terminal verdict**:
      remove a completed phase from open/recommended-pickup rows, add or refresh its
-     completed-history/exclusion entry, and search the registry for stale occurrences of
-     the phase ID before declaring the retro complete.
+     completed-history/exclusion entry, search the registry for stale occurrences of
+     the phase ID, and refresh the Go port status artifacts per `#next-phase` before
+     declaring the retro complete.
    - Append a short `## Retrospective (self-improvement-retro)` section to the phase
      planning doc: the four answers condensed, a findings table (finding → fix → status),
      and what the next phase should do differently. Keep it to ~15 lines — the fixes live

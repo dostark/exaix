@@ -297,7 +297,8 @@ G5. Every test implemented was EXECUTED and passed, including scenario/E2E. Agen
       `**Status**:` header in the SAME closing commit — two separate fields; one without the
       other leaves the phase invisible to `grep -l '^status: COMPLETED'` or stuck as open.
       Reconcile PHASE_REGISTRY.md: grep every mention (pickup bullets, notes, Registry row)
-      and remove/close per its "completed phases are not listed" rule.
+      and remove/close per its "completed phases are not listed" rule, then refresh the
+      Go port status presentation per #next-phase and stage the updated artifacts.
       In the same closing commit, append the Outcome row to the plan's `## Planning Quality`
       section with the formula in #review-phase-code Phase 10, unless a #review-phase-code run
       with verdict `✅ IMPLEMENTATION COMPLETE` already wrote it. Count every post-implementation

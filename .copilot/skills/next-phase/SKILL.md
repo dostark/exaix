@@ -118,7 +118,9 @@ Classify precisely:
 1. **Recommend**: one top pick with full evidence; 2-3 runners-up each with a reason they
    rank lower — never a bare ranked list.
 1. **Update the registry**: refresh touched rows, bump `Verified`, keep the
-   not-fully-closed section and "Recommended pickup order" current.
+   not-fully-closed section and "Recommended pickup order" current, then refresh
+   the Go port & Provright status presentation with
+   `go -C exaix-dev-docs/dev/go/port-status run .`.
 1. **No good candidate?** Say so; point to `#plan` or name the blocker that must clear.
 
 ## Do / Don't
