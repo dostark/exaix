@@ -435,6 +435,56 @@ describe("staged docs gitlink commits", () => {
       assertStringIncludes(await Deno.readTextFile(join(dir, "calls.log")), "task check:complexity");
     });
   });
+
+  it("perf(hooks): a scripts-only change runs file-scoped static checks without whole-tree sweeps", async () => {
+    await withHookFixture(async (dir, git) => {
+      await Deno.mkdir(join(dir, "scripts"), { recursive: true });
+      await Deno.mkdir(join(dir, "tests", "scripts"), { recursive: true });
+      await Deno.writeTextFile(join(dir, "scripts", "helper_tool.ts"), "export const ok = true;\n");
+      await Deno.writeTextFile(join(dir, "tests", "scripts", "helper_tool_test.ts"), "export const t = true;\n");
+      await git(["add", "scripts/helper_tool.ts", "tests/scripts/helper_tool_test.ts"]);
+      assertEquals(await commitFixture(dir), true);
+      const calls = await Deno.readTextFile(join(dir, "calls.log"));
+      assertStringIncludes(calls, "fmt --check scripts/helper_tool.ts tests/scripts/helper_tool_test.ts");
+      assertStringIncludes(calls, "check scripts/helper_tool.ts tests/scripts/helper_tool_test.ts");
+      assertStringIncludes(calls, "task check:runtime-artifacts");
+      for (const wholeTree of ["task lint", "task fmt:check", "task check:complexity", "task docs-bench"]) {
+        assertFalse(calls.includes(wholeTree), `${wholeTree}\n${calls}`);
+      }
+    });
+  });
+
+  it("perf(hooks): a docs-only change skips TypeScript lint, complexity, and edition gates", async () => {
+    await withHookFixture(async (dir, git) => {
+      await Deno.mkdir(join(dir, "docs"), { recursive: true });
+      await Deno.writeTextFile(join(dir, "docs", "guide.md"), "# Guide\n");
+      await git(["add", "docs/guide.md"]);
+      assertEquals(await commitFixture(dir), true);
+      const calls = await Deno.readTextFile(join(dir, "calls.log"));
+      assertStringIncludes(calls, "task check:md-path:staged");
+      assertStringIncludes(calls, "task check:agent-docs-integrity");
+      for (const tsGate of ["task lint", "task fmt:check", "task check:complexity", "task check:edition-graph"]) {
+        assertFalse(calls.includes(tsGate), `${tsGate}\n${calls}`);
+      }
+    });
+  });
+
+  it("perf(hooks): a product TypeScript change scopes fmt and lint to staged files and skips doc-only gates", async () => {
+    await withHookFixture(async (dir, git) => {
+      await Deno.mkdir(join(dir, "packages", "core", "src"), { recursive: true });
+      await Deno.writeTextFile(join(dir, "packages", "core", "src", "foo.ts"), "export const x = 1;\n");
+      await git(["add", "packages/core/src/foo.ts"]);
+      assertEquals(await commitFixture(dir, "none"), true);
+      const calls = await Deno.readTextFile(join(dir, "calls.log"));
+      assertStringIncludes(calls, "fmt --check packages/core/src/foo.ts");
+      assertStringIncludes(calls, "task check:complexity");
+      assertStringIncludes(calls, "task check:edition-graph");
+      assertFalse(calls.includes("task fmt:check"), calls);
+      assertFalse(calls.includes("task lint"), calls);
+      assertFalse(calls.includes("task docs-bench"), calls);
+      assertFalse(calls.includes("task check:manifests"), calls);
+    });
+  });
 });
 
 describe("event coverage visibility via the real pre-commit hook (real subprocess git commit)", () => {

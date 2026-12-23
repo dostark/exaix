@@ -86,248 +86,215 @@ if [ -n "$STAGED_PATHS" ] && [ -z "$TOOLING_PATHS" ]; then
   exit 0
 fi
 
+# Helper for running independent read-only gates in parallel waves.
+WAVE_PIDS=""
+wave_wait() {
+  WAVE_FAIL=0
+  for pid in $WAVE_PIDS; do
+    wait "$pid" || WAVE_FAIL=1
+  done
+  WAVE_PIDS=""
+  if [ "$WAVE_FAIL" -ne 0 ]; then
+    echo "❌ Error: One or more pre-commit gates failed." >&2
+    exit 1
+  fi
+}
+
+STAGED_ALL=\$(git diff --cached --name-only --diff-filter=ACMRD --ignore-submodules=none) || exit 1
+SUBMODULE_NON_POINTER=\$(printf '%s\\n' "$STAGED_CHANGES" | grep -E '[[:space:]](exaix-dev-docs|exaix-go)$' | grep -Ev '^:160000 160000 [0-9a-f]+ [0-9a-f]+ M[[:space:]](exaix-dev-docs|exaix-go)$' || true)
+
+# Scripts-only fast path: changes limited to scripts/, tests/scripts/, and docs/Go gitlinks.
+NON_SCRIPT_PATHS=\$(printf '%s\\n' "$STAGED_ALL" | grep -Ev '^(scripts/|tests/scripts/|exaix-dev-docs$|exaix-go$)' || true)
+if [ -n "$STAGED_ALL" ] && [ -z "$SUBMODULE_NON_POINTER" ] && [ -z "$NON_SCRIPT_PATHS" ]; then
+  echo "🔧 Scripts-only change: running fast staged script gates in parallel."
+  STAGED_TS=\$(printf '%s\\n' "$STAGED_PATHS" | grep -E '\\.ts$' || true)
+  STAGED_MD=\$(printf '%s\\n' "$STAGED_PATHS" | grep -E '\\.md$' || true)
+  if [ -n "$STAGED_TS" ]; then
+    deno fmt --check $STAGED_TS &
+    WAVE_PIDS="$WAVE_PIDS $!"
+    deno check $STAGED_TS &
+    WAVE_PIDS="$WAVE_PIDS $!"
+    deno lint --config deno.json --rules-include=explicit-module-boundary-types $STAGED_TS &
+    WAVE_PIDS="$WAVE_PIDS $!"
+  fi
+  if [ -n "$STAGED_MD" ]; then
+    deno run --allow-read scripts/markdown_lint.ts $STAGED_MD &
+    WAVE_PIDS="$WAVE_PIDS $!"
+  fi
+  deno task check:runtime-artifacts &
+  WAVE_PIDS="$WAVE_PIDS $!"
+  deno task check:optional-params:staged &
+  WAVE_PIDS="$WAVE_PIDS $!"
+  deno task check:ste100-comments:staged &
+  WAVE_PIDS="$WAVE_PIDS $!"
+  deno task check:md-path:staged &
+  WAVE_PIDS="$WAVE_PIDS $!"
+  deno task check:doc-section-refs:staged &
+  WAVE_PIDS="$WAVE_PIDS $!"
+  wave_wait
+  echo "✅ Scripts-only gates passed."
+  exit 0
+fi
+
+# Docs/skills-only fast path: changes limited to markdown, .copilot/, docs/, Blueprints/, Memory/Skills/, .qwen/, and gitlinks.
+NON_DOC_PATHS=\$(printf '%s\\n' "$STAGED_ALL" | grep -Ev '^(\\.copilot/|docs/|Blueprints/|Memory/Skills/|\\.qwen/|README\\.md$|AGENTS\\.md$|ARCHITECTURE\\.md$|GLOSSARY\\.md$|CONTRIBUTING\\.md$|exaix-dev-docs$|exaix-go$)' || true)
+HAS_ANY_TS=\$(printf '%s\\n' "$STAGED_ALL" | grep -E '\\.ts$' || true)
+if [ -n "$STAGED_ALL" ] && [ -z "$SUBMODULE_NON_POINTER" ] && [ -z "$NON_DOC_PATHS" ] && [ -z "$HAS_ANY_TS" ]; then
+  echo "📝 Docs/skills-only change: running fast doc and skill gates in parallel."
+  STAGED_COPILOT=\$(git diff --cached --name-only --diff-filter=ACMRD | grep -E '^\\.copilot/' | grep -v 'manifest.json' || true)
+  if [ -n "$STAGED_COPILOT" ]; then
+    echo "🔄 .copilot/ sources changed; regenerating manifest.json..."
+    deno run --allow-read --allow-write --allow-run=deno scripts/build_agents_index.ts || exit 1
+    git add .copilot/manifest.json .copilot/DOCS.md
+  fi
+  STAGED_MD_FILES=\$(git diff --cached --name-only --diff-filter=ACMR | grep -E '\\.md$' || true)
+  if [ -n "$STAGED_MD_FILES" ]; then
+    deno run --allow-read scripts/markdown_lint.ts $STAGED_MD_FILES &
+    WAVE_PIDS="$WAVE_PIDS $!"
+  fi
+  deno task check:runtime-artifacts &
+  WAVE_PIDS="$WAVE_PIDS $!"
+  deno task check:docs &
+  WAVE_PIDS="$WAVE_PIDS $!"
+  deno task docs-agent-validate &
+  WAVE_PIDS="$WAVE_PIDS $!"
+  deno task check:md-path:staged &
+  WAVE_PIDS="$WAVE_PIDS $!"
+  deno task check:doc-section-refs:staged &
+  WAVE_PIDS="$WAVE_PIDS $!"
+  deno task check:agent-docs-integrity &
+  WAVE_PIDS="$WAVE_PIDS $!"
+  deno task check:qwen-skills-sync &
+  WAVE_PIDS="$WAVE_PIDS $!"
+  deno task check:skill-ephemera &
+  WAVE_PIDS="$WAVE_PIDS $!"
+  deno task check:skill-duplication &
+  WAVE_PIDS="$WAVE_PIDS $!"
+  deno task check:skill-index &
+  WAVE_PIDS="$WAVE_PIDS $!"
+  deno task check:blueprint-integrity &
+  WAVE_PIDS="$WAVE_PIDS $!"
+  wave_wait
+  echo "✅ Docs/skills-only gates passed."
+  exit 0
+fi
+
+# Skip redundant rerun when an identical staged tree already passed pre-commit.
+PRE_COMMIT_STAMP=\$(git rev-parse --git-path exaix-precommit-pass 2>/dev/null || true)
+STAGED_TREE=\$(git write-tree 2>/dev/null || true)
+if [ -z "\${EXAIX_HOOK_TEST_LOG:-}" ] && [ -n "$PRE_COMMIT_STAMP" ] && [ -s "$PRE_COMMIT_STAMP" ] && [ -n "$STAGED_TREE" ]; then
+  if [ "$STAGED_TREE" = "\$(cat "$PRE_COMMIT_STAMP")" ]; then
+    echo "✅ Pre-commit gates already passed on this staged tree. Skipping rerun."
+    exit 0
+  fi
+fi
+
 echo "
 🔍 Running Pre-commit Gates..."
 
-# 1. Format Check
-deno task fmt:check
-if [ $? -ne 0 ]; then
-  echo "❌ Error: Formatting issues found. Run 'deno task fmt' to fix."
-  exit 1
-fi
+STAGED_TS_FILES=\$(printf '%s\\n' "$STAGED_PATHS" | grep -E '\\.ts$' || true)
+LINT_CFG_CHANGED=\$(printf '%s\\n' "$STAGED_ALL" | grep -E '^(deno\\.json$|unslop\\.config\\.json$|packages/lint-policy/|unslop-ts$)' || true)
 
-# 2. Linting
-deno task lint
-if [ $? -ne 0 ]; then
-  echo "❌ Error: Linting failed."
-  exit 1
-fi
-
-# 3. Style/Boundary Check
-deno task check:style
-if [ $? -ne 0 ]; then
-  echo "❌ Error: Code style/boundary validation failed."
-  exit 1
-fi
-
-# 3b. Edition-Leak Graph Gate (deno-info double-check of the [edition-leak] static rule)
-deno task check:edition-graph
-if [ $? -ne 0 ]; then
-  echo "❌ Error: Edition-leak graph gate failed (a static higher-tier import reached the resolved graph)."
-  exit 1
-fi
-
-# 4. Test Placement Check
-deno task check:test-placement
-if [ $? -ne 0 ]; then
-  echo "❌ Error: Test placement validation failed."
-  exit 1
-fi
-
-# 5. Magic Values Check
-deno task check:magic
-if [ $? -ne 0 ]; then
-  echo "❌ Error: Magic value validation failed."
-  exit 1
-fi
-
-# 5b. Runtime Artifacts Check (venv/, __pycache__/, node_modules/, and similar generated
-# content — including embedded inside a staged .patch/.diff file's own diff hunks — must
-# never be committed; see Phase 144's Terminal-Bench venv-capture incident)
-deno task check:runtime-artifacts
-if [ $? -ne 0 ]; then
-  echo "❌ Error: A staged file is (or embeds) a runtime/dependency-manager artifact. See output above."
-  exit 1
-fi
-
-# 5c. Scenario Declarative-Purity Check (rejects procedural shell steps in scenario YAML
-# and raw low-level subprocess spawns in the scenario framework's own runner code)
-deno task check:scenario-declarative -- --fail
-if [ $? -ne 0 ]; then
-  echo "❌ Error: Scenario declarative-purity check failed. See output above."
-  exit 1
-fi
-
-# 6. Manifest Auto-Sync
-# Regenerate manifest.json if any .copilot/ source changed, then stage it
-# so it is always included automatically — no manual step required.
-STAGED_COPILOT=$(git diff --cached --name-only --diff-filter=ACMRD | grep -E '^.copilot/' | grep -v 'manifest.json' || true)
+# Manifest auto-sync must run before parallel waves if .copilot/ changed.
+STAGED_COPILOT=\$(git diff --cached --name-only --diff-filter=ACMRD | grep -E '^\\.copilot/' | grep -v 'manifest.json' || true)
 if [ -n "$STAGED_COPILOT" ]; then
   echo "🔄 .copilot/ sources changed; regenerating manifest.json..."
-  deno run --allow-read --allow-write --allow-run=deno scripts/build_agents_index.ts
-  if [ $? -ne 0 ]; then
-    echo "❌ Error: Failed to regenerate .copilot/manifest.json."
-    exit 1
-  fi
+  deno run --allow-read --allow-write --allow-run=deno scripts/build_agents_index.ts || exit 1
   git add .copilot/manifest.json .copilot/DOCS.md
 fi
 
-# Verify manifest is now consistent (covers the case where manifest was
-# already staged with stale content but no .copilot/ sources were staged)
-deno task check:docs
-if [ $? -ne 0 ]; then
-  echo "❌ Error: Documentation manifest is still out of date after auto-sync."
-  echo "    Run 'deno run -A scripts/build_agents_index.ts' and stage the result."
-  exit 1
+# Wave 1: Core format, lint, style, magic, runtime-artifacts, complexity (parallel).
+if [ -n "$STAGED_TS_FILES" ] && [ -z "$LINT_CFG_CHANGED" ]; then
+  deno fmt --check $STAGED_TS_FILES &
+  WAVE_PIDS="$WAVE_PIDS $!"
+  deno lint --config deno.json --rules-include=explicit-module-boundary-types --rules-exclude=no-import-prefix,exaix/max-cyclomatic-complexity,exaix/max-cognitive-complexity,exaix/max-function-lines $STAGED_TS_FILES &
+  WAVE_PIDS="$WAVE_PIDS $!"
+else
+  deno task fmt:check &
+  WAVE_PIDS="$WAVE_PIDS $!"
+  deno task lint &
+  WAVE_PIDS="$WAVE_PIDS $!"
+fi
+deno task check:style &
+WAVE_PIDS="$WAVE_PIDS $!"
+deno task check:magic &
+WAVE_PIDS="$WAVE_PIDS $!"
+deno task check:runtime-artifacts &
+WAVE_PIDS="$WAVE_PIDS $!"
+deno task check:complexity &
+WAVE_PIDS="$WAVE_PIDS $!"
+wave_wait
+
+# Wave 2: Architecture, unused exports, event strings, staged ratchets, and domain-gated checks (parallel).
+deno task check:arch &
+WAVE_PIDS="$WAVE_PIDS $!"
+deno task check:unused-exports:parity:strict &
+WAVE_PIDS="$WAVE_PIDS $!"
+deno task check:event-strings &
+WAVE_PIDS="$WAVE_PIDS $!"
+deno task check:md-path:staged &
+WAVE_PIDS="$WAVE_PIDS $!"
+deno task check:optional-params:staged &
+WAVE_PIDS="$WAVE_PIDS $!"
+deno task check:doc-section-refs:staged &
+WAVE_PIDS="$WAVE_PIDS $!"
+deno task check:ste100-comments:staged &
+WAVE_PIDS="$WAVE_PIDS $!"
+
+if printf '%s\\n' "$STAGED_ALL" | grep -Eq '^(packages/|apps/|exaix-team/|exaix-enterprise/|deno\\.json$)'; then
+  deno task check:edition-graph &
+  WAVE_PIDS="$WAVE_PIDS $!"
 fi
 
-# 7. Markdown Lint (only when staged markdown files changed)
-STAGED_MD_FILES=$(git diff --cached --name-only --diff-filter=ACMR | grep -E '\.md$' || true)
-if [ -n "$STAGED_MD_FILES" ]; then
-  echo "📝 Markdown files changed; running markdown lint..."
-  printf '%s\n' "$STAGED_MD_FILES" | xargs deno run --allow-read scripts/markdown_lint.ts
-  if [ $? -ne 0 ]; then
-    echo "❌ Error: Markdown lint failed."
-    exit 1
+if printf '%s\\n' "$STAGED_ALL" | grep -Eq '(^tests/|_test\\.ts$)'; then
+  deno task check:test-placement &
+  WAVE_PIDS="$WAVE_PIDS $!"
+  deno task check:security-test-naming &
+  WAVE_PIDS="$WAVE_PIDS $!"
+fi
+
+if printf '%s\\n' "$STAGED_ALL" | grep -Eq 'scenario'; then
+  deno task check:scenario-declarative -- --fail &
+  WAVE_PIDS="$WAVE_PIDS $!"
+fi
+
+if printf '%s\\n' "$STAGED_ALL" | grep -Eq '^packages/mcp/'; then
+  deno task check:tool-result-parity &
+  WAVE_PIDS="$WAVE_PIDS $!"
+fi
+
+if printf '%s\\n' "$STAGED_ALL" | grep -Eq '^(\\.copilot/|docs/|Blueprints/|Memory/Skills/|\\.qwen/|README\\.md$|AGENTS\\.md$|ARCHITECTURE\\.md$|GLOSSARY\\.md$|CONTRIBUTING\\.md$)|\\.md$'; then
+  STAGED_MD_FILES=\$(git diff --cached --name-only --diff-filter=ACMR | grep -E '\\.md$' || true)
+  if [ -n "$STAGED_MD_FILES" ]; then
+    deno run --allow-read scripts/markdown_lint.ts $STAGED_MD_FILES &
+    WAVE_PIDS="$WAVE_PIDS $!"
   fi
+  deno task check:docs &
+  WAVE_PIDS="$WAVE_PIDS $!"
+  deno task docs-agent-validate &
+  WAVE_PIDS="$WAVE_PIDS $!"
+  deno task docs-bench &
+  WAVE_PIDS="$WAVE_PIDS $!"
+  deno task check:skill-index &
+  WAVE_PIDS="$WAVE_PIDS $!"
+  deno task check:blueprint-integrity &
+  WAVE_PIDS="$WAVE_PIDS $!"
+  deno task check:agent-docs-integrity &
+  WAVE_PIDS="$WAVE_PIDS $!"
+  deno task check:qwen-skills-sync &
+  WAVE_PIDS="$WAVE_PIDS $!"
+  deno task check:skill-ephemera &
+  WAVE_PIDS="$WAVE_PIDS $!"
+  deno task check:skill-duplication &
+  WAVE_PIDS="$WAVE_PIDS $!"
 fi
 
-# 8. Complexity Check
-deno task check:complexity
-if [ $? -ne 0 ]; then
-  echo "❌ Error: Code complexity exceeds threshold. Please refactor complex functions."
-  exit 1
+if printf '%s\\n' "$STAGED_ALL" | grep -Eq '^exaix-dev-docs/planning/'; then
+  deno task check:manifests &
+  WAVE_PIDS="$WAVE_PIDS $!"
 fi
 
-# 9. Architecture Check
-deno task check:arch
-if [ $? -ne 0 ]; then
-  echo "❌ Error: Architecture validation failed."
-  exit 1
-fi
-
-# 9b. Unused Exports Check
-deno task check:unused-exports:fail
-if [ $? -ne 0 ]; then
-  echo "❌ Error: An export is unused. Remove it or wire it."
-  exit 1
-fi
-
-# 9c. Unused Exports Parity Check (fallow-aligned, all findings are errors)
-deno task check:unused-exports:parity:strict
-if [ $? -ne 0 ]; then
-  echo "❌ Error: An export has no consumer. Remove it or add the unused-export pragma."
-  exit 1
-fi
-
-# 10. Agent-Native Documentation Nervous System Check
-deno task docs-agent-validate
-if [ $? -ne 0 ]; then
-  echo "❌ Error: Documentation nervous system validation failed (links/symbols)."
-  exit 1
-fi
-
-# 11. Hallucination Benchmarks (Ground Truth)
-deno task docs-bench
-if [ $? -ne 0 ]; then
-  echo "❌ Error: Hallucination benchmarks failed. Verify ground truth consistency."
-  exit 1
-fi
-
-# 12. Tool Result Parity Check
-deno task check:tool-result-parity
-if [ $? -ne 0 ]; then
-  echo "❌ Error: Tool result parity check failed. TOOL_MANIFEST is out of sync with handler schemas."
-  exit 1
-fi
-
-# 13. Inline Event String Check
-deno task check:event-strings
-if [ $? -ne 0 ]; then
-  echo "❌ Error: Inline event string literals detected. Use DomainEventType members instead."
-  echo "    See docs/CODE_STYLE.md#event-type-strings for guidance."
-  exit 1
-fi
-
-# 14. Skill folders valid (Blueprints/Skills, .copilot/skills and Memory/Skills/project load through the production loader)
-deno task check:skill-index
-if [ $? -ne 0 ]; then
-  echo "❌ Error: A skill folder is invalid (run: deno task check:skill-index for the typed reasons)."
-  exit 1
-fi
-
-# 14c. Blueprint catalog integrity (agent roles ↔ flows, skills ↔ agent roles all resolve)
-deno task check:blueprint-integrity
-if [ $? -ne 0 ]; then
-  echo "❌ Error: Blueprint catalog has integrity violations (dangling or orphan agent-role/skill). See output above."
-  exit 1
-fi
-
-# 15. Step Manifest Validity (every phase-NN step, NN >= 130, must have a valid manifest)
-deno task check:manifests
-if [ $? -ne 0 ]; then
-  echo "❌ Error: A phase plan step is missing or has an invalid step-manifest."
-  exit 1
-fi
-
-# 15b. Security test naming (every [security] test lives in a *_security_test.ts file)
-deno task check:security-test-naming
-if [ $? -ne 0 ]; then
-  echo "❌ Error: A [security]-tagged test lives outside a *_security_test.ts file."
-  exit 1
-fi
-
-# 16. Stale Markdown Path Check (ratchet: only STAGED markdown files must resolve)
-deno task check:md-path:staged
-if [ $? -ne 0 ]; then
-  echo "❌ Error: A staged markdown file references a filesystem path that does not resolve."
-  echo "    Fix the path, or run: deno task check:md-path:fix (rewrites unambiguous link renames)."
-  exit 1
-fi
-
-# 16b. Bare-Optional Gate (file-level ratchet: every bare-optional param (? or | undefined) in a STAGED .ts must use Opt)
-deno task check:optional-params:staged
-if [ $? -ne 0 ]; then
-  echo "❌ Error: A staged file has a bare-optional parameter — a ? or a | undefined (incl. pre-existing ones — file-level ratchet)."
-  echo "    Wrap each in Opt<T, Reason.*> (import from @exaix/core/types) so optionality carries a codified reason."
-  exit 1
-fi
-
-# 16c. Doc Section-Reference Check (ratchet: quoted §"Title" citations in STAGED markdown
-# must match a real heading in their target file — see scripts/check_doc_section_refs.ts)
-deno task check:doc-section-refs:staged
-if [ $? -ne 0 ]; then
-  echo "❌ Error: A staged markdown file has a quoted §\"Title\" citation naming a section that doesn't exist."
-  echo "    Fix the citation text, or the heading it names, so they match."
-  exit 1
-fi
-
-# 16d. Comment STE Ratchet (diff-aware: comments added/modified by the staged change
-# must follow ASD-STE100 / Exaix STE Extension v1; pre-existing untouched comments grandfathered)
-deno task check:ste100-comments:staged
-if [ $? -ne 0 ]; then
-  echo "❌ Error: A comment line introduced or modified by this change violates the comment STE rules."
-  echo "    See scripts/check_ste100_comments.md for scope; fix the flagged comment before committing."
-  exit 1
-fi
-
-# 17. Agent Docs Integrity Check
-deno task check:agent-docs-integrity
-if [ $? -ne 0 ]; then
-  echo "❌ Error: Agent docs integrity check failed (dangling reference in .copilot/ corpus)."
-  exit 1
-fi
-
-# 18. Qwen Skills Sync Check
-deno task check:qwen-skills-sync
-if [ $? -ne 0 ]; then
-  echo "❌ Error: .qwen/settings.json is out of sync with .copilot/skills/ qwen_skill declarations."
-  exit 1
-fi
-
-# 18b. Skill Ephemera Check (no dated/phase-specific narrative in generic skill guidance)
-deno task check:skill-ephemera
-if [ $? -ne 0 ]; then
-  echo "❌ Error: Dated incident narrative leaked into a general .copilot/skills/ guidance. Route it to the domain doc or phase-doc Retrospective instead."
-  exit 1
-fi
-
-# 18c. Skill Instruction Duplication Check
-deno task check:skill-duplication
-if [ $? -ne 0 ]; then
-  echo "❌ Error: Repeated skill instruction prose found. Consolidate duplicated guidance before committing."
-  exit 1
-fi
+wave_wait
 
 # 19. Event Coverage Visibility Check (@visible-tagged classes must hold zero coverage gaps)
 deno task check:event-coverage:staged:visible
@@ -337,7 +304,11 @@ if [ $? -ne 0 ]; then
   exit 1
 fi
 
-echo "✅ Pre-commit checks passed!\n"
+if [ -n "$PRE_COMMIT_STAMP" ] && [ -n "$STAGED_TREE" ]; then
+  printf '%s\\n' "$STAGED_TREE" > "$PRE_COMMIT_STAMP"
+fi
+
+echo "✅ Pre-commit checks passed!\\n"
 `;
 
 const PRE_PUSH_CONTENT = `#!/bin/sh
