@@ -36,13 +36,11 @@ async function run(cwd: string, args: readonly string[]): Promise<IRun> {
   return { code: result.code, stdout: decoder.decode(result.stdout), stderr: decoder.decode(result.stderr) };
 }
 
-Deno.test("go-edition-stub-build: the module and separate edition stub build with GOWORK=off", {
+Deno.test("go-module-build: the root module builds with GOWORK=off", {
   ignore: checkout === undefined,
 }, async () => {
   const root = await run(GO_ROOT, ["build", "-buildvcs=false", "./..."]);
   assertEquals(root.code, 0, root.stderr);
-  const stub = await run(join(GO_ROOT, "editionstub"), ["build", "-buildvcs=false", "./..."]);
-  assertEquals(stub.code, 0, stub.stderr);
 });
 
 Deno.test(
@@ -94,9 +92,11 @@ Deno.test(
     assertStringIncludes(workflow, "fetch-depth: 0");
     assertStringIncludes(workflow, "make ci");
     const checkTargets = makefile.split("\n").find((line) => line.startsWith("CHECK_TARGETS :=")) ?? "";
+    const stepTargets = makefile.split("\n").find((line) => line.startsWith("STEP_STATIC_TARGETS :=")) ?? "";
+    const combinedTargets = `${stepTargets} ${checkTargets}`;
     for (
-      const target of ["check-index", "fmt", "layercheck", "vet", "tidy", "lint", "test", "build", "stub"]
-    ) assertStringIncludes(checkTargets, target);
+      const target of ["check-index", "fmt", "layercheck", "vet", "tidy", "lint", "test", "build"]
+    ) assertStringIncludes(combinedTargets, target);
     assertStringIncludes(makefile, "$(CHECK_TARGETS)");
     for (
       const command of [
@@ -108,8 +108,6 @@ Deno.test(
         "tools/lint",
         "tools/layercheck",
         "./cmd/exaix",
-        "editionstub",
-        "edition stub ok",
       ]
     ) assertStringIncludes(makefile, command);
   },

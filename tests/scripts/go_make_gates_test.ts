@@ -42,7 +42,6 @@ Deno.test("go-make-check: both entry points pass the clean candidate", { ignore:
     for (const [target, platforms] of [["check", stepPlatforms], ["ci", TARGETS]] as const) {
       const result = await make(repo, target);
       assertEquals(result.code, 0, result.text);
-      assertStringIncludes(result.text, "edition stub ok");
       for (const platform of TARGETS) {
         assertEquals(result.text.includes(`build ${platform}`), platforms.includes(platform), `${target}: ${platform}`);
       }
@@ -113,28 +112,6 @@ Deno.test(
       assertNotEquals(result.code, 0);
       assertStringIncludes(result.text, "golang.org/x/mod");
       assertEquals(await Deno.readTextFile(goMod), broken);
-    });
-  },
-);
-
-Deno.test(
-  "go-make-stub: a stub that builds but exits unsuccessfully fails",
-  { ignore: checkout === undefined },
-  async () => {
-    await withTempDir(async (dir) => {
-      const repo = await copy(dir);
-      const main = join(repo, "editionstub", "main.go");
-      const original = await Deno.readTextFile(main);
-      await Deno.writeTextFile(
-        main,
-        original.replace('"fmt"', '"fmt"\n\t"os"').replace(
-          'fmt.Println("edition stub ok")',
-          'fmt.Println("edition stub ok"); os.Exit(3)',
-        ),
-      );
-      const result = await make(repo, "stub");
-      assertNotEquals(result.code, 0);
-      assertStringIncludes(result.text, "edition stub ok");
     });
   },
 );
