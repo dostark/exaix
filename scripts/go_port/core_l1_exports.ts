@@ -11,7 +11,7 @@ import { argValue } from "./cli_args.ts";
 import { type ISnapshotManifest, loadManifest, verifySnapshot } from "./conformance/generate.ts";
 import { assertTargetAllowed, cloneSnapshot } from "./preserve_snapshot.ts";
 
-export interface ICoreL1Export {
+interface ICoreL1Export {
   readonly module: string;
   readonly symbol: string;
 }
@@ -28,10 +28,10 @@ interface ICoreL1ExportDetail extends ICoreL1Export {
   readonly kind: TCoreL1Kind;
 }
 
-export type TReexportOwner = "core-l1" | "core-l0" | "external";
-export type TReexportKind = "barrel_star" | "barrel_named" | "alias";
+type TReexportOwner = "core-l1" | "core-l0" | "external";
+type TReexportKind = "barrel_star" | "barrel_named" | "alias";
 
-export interface ICoreL1Reexport {
+interface ICoreL1Reexport {
   readonly from_module: string;
   readonly exported_symbol: string;
   readonly target_module: string;
@@ -40,7 +40,7 @@ export interface ICoreL1Reexport {
   readonly kind: TReexportKind;
 }
 
-export interface ICoreL1Extraction {
+interface ICoreL1Extraction {
   readonly reference: string;
   readonly exports: readonly ICoreL1Export[];
   readonly reexports: readonly ICoreL1Reexport[];
@@ -453,12 +453,7 @@ async function listCoreL1ExportDetails(root: string): Promise<{
   return { details, reexports };
 }
 
-export async function listCoreL1Exports(root: string): Promise<ICoreL1Export[]> {
-  const { details } = await listCoreL1ExportDetails(root);
-  return details.map(({ module, symbol }) => ({ module, symbol }));
-}
-
-export async function extractCoreL1Exports(
+async function extractCoreL1Exports(
   root: string,
   reference = CORE_L1_REFERENCE,
 ): Promise<ICoreL1Extraction> {
@@ -470,7 +465,7 @@ export async function extractCoreL1Exports(
   };
 }
 
-export async function writeCoreL1Exports(
+async function writeCoreL1Exports(
   root: string,
   target: string,
   reference = CORE_L1_REFERENCE,
@@ -482,7 +477,7 @@ export async function writeCoreL1Exports(
   await Deno.rename(temporary, target);
 }
 
-export async function writePinnedCoreL1Exports(
+async function writePinnedCoreL1Exports(
   snapshot: string,
   target: string,
   manifest: ISnapshotManifest,

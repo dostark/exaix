@@ -369,7 +369,6 @@ export const JOURNAL_CHAIN_CASE_IDS = [
 /** The row count of the seeded long chain. The case records only its head and result. */
 export const LONG_CHAIN_ROWS = 10000;
 
-const CHAIN_CASE_SCHEMA = "journal-chain";
 const INTACT_ROWS = 4;
 const WRONG_HASH = "0".repeat(64);
 const CHANGED_HASH = "f".repeat(64);
@@ -429,60 +428,6 @@ function journalChainRequests(rows: readonly IStoredRow[]): readonly IJournalCha
   ];
 }
 
-/** Runs in the snapshot: builds the seeded long chain and verifies every request with the pinned module. */
-const CHAIN_ADAPTER = `const [root, requestPath] = Deno.args;
-const request = JSON.parse(await Deno.readTextFile(requestPath));
-const { computePayloadDigest, computeRowHash, JOURNAL_CHAIN_GENESIS, verifyActivityChain } =
-  await import(new URL("file://" + root + "/packages/storage-sqlite/src/journal_integrity.ts").href);
-const LONG_BASE_MS = Date.UTC(2026, 0, 1);
-const longRows = (count) => {
-  const rows = [];
-  let prev = JOURNAL_CHAIN_GENESIS;
-  for (let index = 0; index < count; index += 1) {
-    const row = {
-      id: "long-" + index,
-      trace_id: "long-trace",
-      actor: "long-actor",
-      action_type: "long.action",
-      timestamp: new Date(LONG_BASE_MS + index).toISOString(),
-      payload: '{"i":' + index + "}",
-      prev_hash: prev,
-      row_hash: null,
-    };
-    const payloadDigest = computePayloadDigest(row.payload);
-    row.row_hash = computeRowHash(prev, {
-      id: row.id, trace_id: row.trace_id, actor: row.actor,
-      action_type: row.action_type, timestamp: row.timestamp, payload_digest: payloadDigest,
-    });
-    rows.push(row);
-    prev = row.row_hash;
-  }
-  return rows;
-};
-const headOf = (rows) => {
-  for (let index = rows.length - 1; index >= 0; index -= 1) {
-    if (rows[index].row_hash !== null) return rows[index].row_hash;
-  }
-  return JOURNAL_CHAIN_GENESIS;
-};
-const values = request.requests.map((item) => {
-  const rows = item.long_chain === undefined ? item.rows : longRows(item.long_chain.rows);
-  return { head_hash: headOf(rows), result: verifyActivityChain(rows) };
-});
-console.log("${RESULT_PREFIX}" + JSON.stringify(values));
-`;
-
-/** Runs the pinned verifier on every request. */
-export const pinnedChainRunner: TJournalChainRunner = async (
-  snapshot: string,
-  requests: readonly IJournalChainRequest[],
-): Promise<readonly IJournalChainValue[]> => {
-  const output = await runPinnedAdapter(snapshot, CHAIN_ADAPTER, JSON.stringify({ requests }), {});
-  const line = output.split("\n").findLast((text) => text.startsWith(RESULT_PREFIX));
-  if (line === undefined) throw new Error("the pinned chain adapter printed no result");
-  return JSON.parse(line.slice(RESULT_PREFIX.length));
-};
-
 /** Records the eight chain cases: the request and the pinned verifier value of each. */
 export async function recordJournalChainCases(
   snapshot: string,
@@ -502,6 +447,3 @@ export async function recordJournalChainCases(
     observation: `${JSON.stringify(values[index])}\n`,
   }));
 }
-
-/** The schema name of every journal-chain case. */
-export const JOURNAL_CHAIN_SCHEMA = CHAIN_CASE_SCHEMA;

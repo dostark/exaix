@@ -33,7 +33,7 @@ export interface IRecordedStorage {
   readonly expected: IJournalIntegrityResult;
 }
 
-export interface IStorageReference {
+interface IStorageReference {
   readonly schema: string;
   readonly journal: Uint8Array;
   readonly expected: IJournalIntegrityResult;
@@ -41,7 +41,7 @@ export interface IStorageReference {
 
 export type TStorageRunner = (snapshot: string, runDir: string) => Promise<IRecordedStorage>;
 
-export interface IStorageManifest {
+interface IStorageManifest {
   readonly schema_version: number;
   readonly reference_revision: string;
   readonly lockfile_sha256: string;
@@ -65,7 +65,7 @@ export type TVerifyOutcomeRunner = (
   source: string,
 ) => Promise<readonly IVerifyOutcomeCase[]>;
 
-export interface IVerifyOutcomesManifest {
+interface IVerifyOutcomesManifest {
   readonly schema_version: number;
   readonly reference_revision: string;
   readonly lockfile_sha256: string;
@@ -176,7 +176,7 @@ const CALLS = [
 ];
 
 /** Builds the adapter request. The migration is the one of the snapshot, never of the working tree. */
-export async function buildRequest(snapshot: string, runDir: string): Promise<object> {
+async function buildRequest(snapshot: string, runDir: string): Promise<object> {
   const migration = await Deno.readTextFile(join(snapshot, "migrations", "001_init.sql"));
   const ids: string[] = [];
   for (let index = 0; index < CALLS.length; index += 1) {
@@ -226,14 +226,14 @@ async function sha256Hex(bytes: Uint8Array): Promise<string> {
 }
 
 /** Rejects a fixture that names another reference revision. */
-export function assertReferenceRevision(revision: string): void {
+function assertReferenceRevision(revision: string): void {
   if (revision !== STORAGE_REFERENCE_REVISION) {
     throw new Error(`wrong reference revision ${revision}`);
   }
 }
 
 /** Records the schema and the journal through the runner. */
-export async function recordStorageReference(snapshot: string, runner: TStorageRunner): Promise<IStorageReference> {
+async function recordStorageReference(snapshot: string, runner: TStorageRunner): Promise<IStorageReference> {
   assertReferenceRevision(STORAGE_REFERENCE_REVISION);
   const runDir = await Deno.makeTempDir({ prefix: "storage-reference-" });
   try {
@@ -245,7 +245,7 @@ export async function recordStorageReference(snapshot: string, runner: TStorageR
 }
 
 /** Writes the committed fixture files. The outcome rows come from the journal that this run wrote. */
-export async function writeStorageReference(
+async function writeStorageReference(
   target: string,
   snapshot: string,
   runner: TStorageRunner,
@@ -467,7 +467,7 @@ async function normalizeOutcomeRow(row: IStoredRow, index: number, name: TVerify
 }
 
 /** Records every outcome row from the given journal and renders the fixture document. */
-export async function recordVerifyOutcomes(
+async function recordVerifyOutcomes(
   snapshot: string,
   runner: TVerifyOutcomeRunner,
   source: string,

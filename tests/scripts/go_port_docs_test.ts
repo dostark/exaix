@@ -109,7 +109,7 @@ Deno.test("go-port-docs-go-readme: the Go README records the current onboarding"
 }, async () => {
   const readme = await read(GO_ROOT, "README.md");
   assertStringIncludes(readme, "Go 1.27.5");
-  assertStringIncludes(readme, "The module provides the public `sdk/` and `runtime/` packages");
+  assertStringIncludes(readme, "The module provides the `exaix` and `exactl` programs");
   assertStringIncludes(readme, "](docs/tooling.md#toolchain-setup)");
   assertStringIncludes(readme, "make check");
   assertStringIncludes(readme, "make hooks");

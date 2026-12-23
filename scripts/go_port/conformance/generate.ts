@@ -36,33 +36,33 @@ interface ICaseResult {
   readonly expected: TExpected;
 }
 
-export type TInputKind = "toml" | "yaml" | "json" | "text";
+type TInputKind = "toml" | "yaml" | "json" | "text";
 
-export interface IIssue {
+interface IIssue {
   readonly path: readonly (string | number)[];
   readonly code: string;
 }
 
-export type TExpectedV2 =
+type TExpectedV2 =
   | { readonly kind: "value"; readonly value: TJsonValue }
   | { readonly kind: "issues"; readonly issues: readonly IIssue[] }
   | { readonly kind: "error"; readonly category: string };
 
 /** A version 2 case. `go` records a D28 divergence: the Go outcome that differs from the reference. */
-export interface ICaseV2 {
+interface ICaseV2 {
   readonly id: string;
   readonly schema: string;
   readonly input: { readonly kind: TInputKind; readonly content: string };
   readonly go?: TExpectedV2;
 }
 
-export interface ICaseResultV2 {
+interface ICaseResultV2 {
   readonly id: string;
   readonly reference: TExpectedV2;
 }
 
 /** A version 1 suite has string cases and one built-in oracle. A version 2 suite brings its own evaluator. */
-export type ISuiteDefinition =
+type ISuiteDefinition =
   | { readonly version: 1; readonly cases: readonly ICase[] }
   | {
     readonly version: 2;
@@ -270,7 +270,7 @@ function documentOf(
   };
 }
 
-export async function prepareGeneration(
+async function prepareGeneration(
   target: string,
   suite: string,
   results: readonly (ICaseResult | ICaseResultV2)[],
@@ -293,7 +293,7 @@ export async function prepareGeneration(
   return { dir: temp, digest: await sha256Hex(body), manifest: body };
 }
 
-export async function publishGeneration(target: string, generation: IGeneration): Promise<void> {
+async function publishGeneration(target: string, generation: IGeneration): Promise<void> {
   await Deno.mkdir(target, { recursive: true });
   const lock = await Deno.open(join(target, ".publish.lock"), { createNew: true, write: true }).catch(() => {
     throw new Error("another conformance writer holds the lock");
@@ -326,7 +326,7 @@ export async function publishGeneration(target: string, generation: IGeneration)
   }
 }
 
-export async function generateSuite(options: IGenerateOptions): Promise<string> {
+async function generateSuite(options: IGenerateOptions): Promise<string> {
   const manifest = options.manifest ?? await loadManifest();
   const errors = await verifySnapshot(options.snapshot ?? "", manifest);
   if (errors.length > 0) throw new Error(errors.join("; "));

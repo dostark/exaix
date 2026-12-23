@@ -216,17 +216,6 @@ async function readManifest(target: string): Promise<IManifest> {
   return manifest;
 }
 
-/** Reads the published digest so other Layer 0 recorders can preserve this fixture. */
-export async function publishedCompatibleChatDigest(target: string): Promise<string | undefined> {
-  try {
-    await Deno.lstat(join(target, FILENAME));
-  } catch (error) {
-    if (error instanceof Deno.errors.NotFound) return undefined;
-    throw error;
-  }
-  return (await readManifest(target)).files[FILENAME];
-}
-
 async function publish(target: string, fixture: string, manifest: IManifest): Promise<void> {
   const digest = await sha256Hex(fixture);
   if (manifest.files[FILENAME] === digest) return;
@@ -255,7 +244,7 @@ async function publish(target: string, fixture: string, manifest: IManifest): Pr
 }
 
 /** Adds the exact pinned package fixture while preserving all other verified package fixtures. */
-export async function writeCompatibleChatReference(snapshot: string, target: string): Promise<void> {
+async function writeCompatibleChatReference(snapshot: string, target: string): Promise<void> {
   await verifyCompatibleChatSnapshot(snapshot);
   const manifest = await readManifest(target);
   const fixture = serialize(await observe(snapshot));
