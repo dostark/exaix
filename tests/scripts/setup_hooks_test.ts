@@ -469,6 +469,32 @@ describe("staged docs gitlink commits", () => {
     });
   });
 
+  it("perf(hooks): a Go-port helper with the exaix-go gitlink skips unrelated go_port tests", async () => {
+    await withHookFixture(async (dir, git) => {
+      await stagePointer(git, "exaix-go");
+      await Deno.mkdir(join(dir, "tests", "scripts", "helpers"), { recursive: true });
+      await Deno.writeTextFile(join(dir, "tests", "scripts", "go_port_other_test.ts"), "export const other = 1;\n");
+      await Deno.writeTextFile(join(dir, "tests", "scripts", "helpers", "go_port_fixture.ts"), "export const a = 1;\n");
+      await git(["add", "tests/scripts/helpers/go_port_fixture.ts"]);
+      assertEquals(await commitFixture(dir), true);
+      const calls = await Deno.readTextFile(join(dir, "calls.log"));
+      assertFalse(calls.includes("test --allow-all"), calls);
+    });
+  });
+
+  it("perf(hooks): staging a single go_port test runs only that test file", async () => {
+    await withHookFixture(async (dir, git) => {
+      await Deno.mkdir(join(dir, "tests", "scripts"), { recursive: true });
+      await Deno.writeTextFile(join(dir, "tests", "scripts", "go_port_one_test.ts"), "export const one = 1;\n");
+      await Deno.writeTextFile(join(dir, "tests", "scripts", "go_port_two_test.ts"), "export const two = 2;\n");
+      await git(["add", "tests/scripts/go_port_one_test.ts"]);
+      assertEquals(await commitFixture(dir), true);
+      const calls = await Deno.readTextFile(join(dir, "calls.log"));
+      assertStringIncludes(calls, "test --allow-all tests/scripts/go_port_one_test.ts");
+      assertFalse(calls.includes("go_port_two_test.ts"), calls);
+    });
+  });
+
   it("perf(hooks): a product TypeScript change scopes fmt and lint to staged files and skips doc-only gates", async () => {
     await withHookFixture(async (dir, git) => {
       await Deno.mkdir(join(dir, "packages", "core", "src"), { recursive: true });
@@ -483,6 +509,112 @@ describe("staged docs gitlink commits", () => {
       assertFalse(calls.includes("task lint"), calls);
       assertFalse(calls.includes("task docs-bench"), calls);
       assertFalse(calls.includes("task check:manifests"), calls);
+    });
+  });
+});
+
+describe("pre-push Go-phase gitlink-only fast path", () => {
+  async function withPushFixture(
+    body: (
+      dir: string,
+      git: (args: string[]) => Promise<string>,
+      push: (branch: string) => Promise<boolean>,
+    ) => Promise<void>,
+  ): Promise<void> {
+    const root = await Deno.makeTempDir({ prefix: "prepush_go_phase_" });
+    const remoteDir = join(root, "remote.git");
+    const dir = join(root, "work");
+    const env = Deno.env.toObject();
+    env.LD_LIBRARY_PATH = "";
+    for (const key of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"]) delete env[key];
+    const runGit = async (cwd: string, args: string[]): Promise<string> => {
+      const result = await new Deno.Command("git", { args, cwd, env, clearEnv: true }).output();
+      assert(result.success, new TextDecoder().decode(result.stderr));
+      return new TextDecoder().decode(result.stdout).trim();
+    };
+    const git = (args: string[]): Promise<string> => runGit(dir, args);
+    try {
+      await Deno.mkdir(remoteDir);
+      await Deno.mkdir(dir);
+      await runGit(remoteDir, ["init", "--bare", "-q"]);
+      await git(["-c", "init.defaultBranch=main", "init"]);
+      await git(["config", "user.name", "Hook Test"]);
+      await git(["config", "user.email", "hook@exaix.local"]);
+      await git(["config", "commit.gpgsign", "false"]);
+      await git(["commit", "--allow-empty", "-m", "first"]);
+      const firstSha = await git(["rev-parse", "HEAD"]);
+      await git(["commit", "--allow-empty", "-m", "second"]);
+      await git(["update-index", "--add", "--cacheinfo", `160000,${firstSha},exaix-dev-docs`]);
+      await git(["update-index", "--add", "--cacheinfo", `160000,${firstSha},exaix-go`]);
+      await Deno.writeTextFile(join(dir, "tracked.ts"), "export const value = 0;\n");
+      await git(["add", "tracked.ts"]);
+      await git(["commit", "-m", "baseline"]);
+      await git(["remote", "add", "origin", remoteDir]);
+      await git(["push", "-u", "origin", "main"]);
+      const installed = await new Deno.Command(Deno.execPath(), {
+        args: ["run", "--allow-all", fromFileUrl(new URL("../../scripts/setup_hooks.ts", import.meta.url))],
+        cwd: dir,
+        env,
+        clearEnv: true,
+      }).output();
+      assert(installed.success, new TextDecoder().decode(installed.stderr));
+      await Deno.mkdir(join(dir, "bin"));
+      await Deno.writeTextFile(
+        join(dir, "bin", "deno"),
+        [
+          "#!/bin/sh",
+          'printf \'%s\\n\' "$*" >> "$EXAIX_HOOK_TEST_LOG"',
+          'if [ "$1" = "eval" ]; then echo "0"; fi',
+          "exit 0",
+          "",
+        ].join("\n"),
+      );
+      await Deno.chmod(join(dir, "bin", "deno"), 0o755);
+      const push = async (branch: string): Promise<boolean> => {
+        const pushEnv = { ...env, PATH: `${join(dir, "bin")}:${env.PATH}`, EXAIX_HOOK_TEST_LOG: join(dir, "push.log") };
+        return (await new Deno.Command("git", {
+          args: ["push", "-u", "origin", branch],
+          cwd: dir,
+          env: pushEnv,
+          clearEnv: true,
+        }).output()).success;
+      };
+      await body(dir, git, push);
+    } finally {
+      await Deno.remove(root, { recursive: true });
+    }
+  }
+
+  it("perf(hooks): pushing exaix-go and exaix-dev-docs gitlink-only commits skips parent TS checks and security tests", async () => {
+    await withPushFixture(async (dir, git, push) => {
+      await git(["checkout", "-b", "feat/go-phase"]);
+      const sha = await git(["rev-parse", "HEAD"]);
+      await git(["update-index", "--cacheinfo", `160000,${sha},exaix-go`]);
+      await git(["update-index", "--cacheinfo", `160000,${sha},exaix-dev-docs`]);
+      await git(["commit", "--no-verify", "-m", "advance go phase pointers"]);
+      assertEquals(await push("feat/go-phase"), true);
+      let calls = "";
+      try {
+        calls = await Deno.readTextFile(join(dir, "push.log"));
+      } catch (error) {
+        if (!(error instanceof Deno.errors.NotFound)) throw error;
+      }
+      assertFalse(calls.includes("check packages/"), calls);
+      assertFalse(calls.includes("_security_test.ts"), calls);
+      assertFalse(calls.includes("build_agents_index.ts"), calls);
+    });
+  });
+
+  it("perf(hooks): pushing a parent TypeScript change still runs type-check and security regression tests", async () => {
+    await withPushFixture(async (dir, git, push) => {
+      await git(["checkout", "-b", "feat/parent-ts"]);
+      await Deno.writeTextFile(join(dir, "tracked.ts"), "export const value = 1;\n");
+      await git(["add", "tracked.ts"]);
+      await git(["commit", "--no-verify", "-m", "modify parent ts"]);
+      assertEquals(await push("feat/parent-ts"), true);
+      const calls = await Deno.readTextFile(join(dir, "push.log"));
+      assertStringIncludes(calls, "check packages/ apps/ tests/");
+      assertStringIncludes(calls, "tests/**/*_security_test.ts");
     });
   });
 });

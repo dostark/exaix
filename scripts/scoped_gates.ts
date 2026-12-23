@@ -20,7 +20,8 @@ export const GO_PORT_TOOLING_PATTERN =
 const TOOLING = new RegExp(GO_PORT_TOOLING_PATTERN);
 const TS_FILE = /\.ts$/;
 const MD_FILE = /\.md$/;
-const RECORDER_PATH = /^(scripts\/go_port\/|tests\/scripts\/go_port_)/;
+const RECORDER_SCRIPT_PATH = /^scripts\/go_port\//;
+const GO_PORT_TEST_PATH = /^tests\/scripts\/go_port_.*_test\.ts$/;
 const LINT_RULES = "--rules-include=explicit-module-boundary-types";
 
 /** True when the change is not empty and every path is Go-port tooling or a Go gitlink. */
@@ -54,8 +55,15 @@ export function scopedGates(paths: readonly string[], goPortTests: readonly stri
   for (const task of ["check:md-path:staged", "check:doc-section-refs:staged"]) {
     gates.push({ cmd: ["deno", "task", task], desc: task });
   }
-  if (goPortTests.length > 0 && paths.some((path) => RECORDER_PATH.test(path))) {
-    gates.push({ cmd: ["deno", "test", "--allow-all", ...goPortTests], desc: "Go-port script tests" });
+  if (paths.some((path) => RECORDER_SCRIPT_PATH.test(path))) {
+    if (goPortTests.length > 0) {
+      gates.push({ cmd: ["deno", "test", "--allow-all", ...goPortTests], desc: "Go-port script tests" });
+    }
+  } else {
+    const selectedTests = paths.filter((path) => GO_PORT_TEST_PATH.test(path));
+    if (selectedTests.length > 0) {
+      gates.push({ cmd: ["deno", "test", "--allow-all", ...selectedTests], desc: "Go-port script tests" });
+    }
   }
   return gates;
 }

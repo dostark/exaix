@@ -61,6 +61,15 @@ Deno.test("scoped-gates: markdown files are linted and a change without typescri
 Deno.test("scoped-gates: the Go-port tests run only when Go-port tooling changed", () => {
   const withTooling = scopedGates(["scripts/go_port/a.ts"], GO_PORT_TESTS).map((gate) => gate.cmd.join(" "));
   assertArrayIncludes(withTooling, [`deno test --allow-all ${GO_PORT_TESTS.join(" ")}`]);
+  const singleTestOnly = scopedGates(["tests/scripts/go_port_a_test.ts", "exaix-go"], GO_PORT_TESTS).map((gate) =>
+    gate.cmd.join(" ")
+  );
+  assertArrayIncludes(singleTestOnly, ["deno test --allow-all tests/scripts/go_port_a_test.ts"]);
+  assertFalse(singleTestOnly.some((command) => command.includes("go_port_b_test.ts")));
+  const helperOnly = scopedGates(["tests/scripts/helpers/go_checkout_fixture.ts", "exaix-go"], GO_PORT_TESTS).map(
+    (gate) => gate.cmd.join(" "),
+  );
+  assertFalse(helperOnly.some((command) => command.startsWith("deno test")));
   const gitlinkOnly = scopedGates(["exaix-go"], GO_PORT_TESTS).map((gate) => gate.cmd.join(" "));
   assertFalse(gitlinkOnly.some((command) => command.startsWith("deno test")));
 });

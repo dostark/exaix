@@ -74,13 +74,21 @@ if [ -n "$STAGED_PATHS" ] && [ -z "$TOOLING_PATHS" ]; then
   deno task check:md-path:staged || exit 1
   deno task check:doc-section-refs:staged || exit 1
   # The Go-port tests clone snapshots; the hook's GIT_* variables would point those clones at this repo.
-  GO_PORT_TESTS=\$(ls tests/scripts/go_port_*_test.ts 2>/dev/null || true)
-  if command -v go >/dev/null 2>&1; then
-    env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE deno test --allow-all $GO_PORT_TESTS || exit 1
+  if printf '%s\\n' "$STAGED_PATHS" | grep -Eq '^scripts/go_port/'; then
+    GO_PORT_TESTS=\$(ls tests/scripts/go_port_*_test.ts 2>/dev/null || true)
   else
-    echo "⚠️  go is not on PATH; skipping go_port_go_stub_test.ts."
-    GO_PORT_TESTS=\$(printf '%s\\n' "$GO_PORT_TESTS" | grep -v 'go_port_go_stub_test.ts' || true)
-    env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE deno test --allow-all $GO_PORT_TESTS || exit 1
+    GO_PORT_TESTS=\$(printf '%s\\n' "$STAGED_PATHS" | grep -E '^tests/scripts/go_port_.*_test\\.ts$' || true)
+  fi
+  if [ -n "$GO_PORT_TESTS" ]; then
+    if command -v go >/dev/null 2>&1; then
+      env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE deno test --allow-all $GO_PORT_TESTS || exit 1
+    else
+      echo "⚠️  go is not on PATH; skipping go_port_go_stub_test.ts."
+      GO_PORT_TESTS=\$(printf '%s\\n' "$GO_PORT_TESTS" | grep -v 'go_port_go_stub_test.ts' || true)
+      if [ -n "$GO_PORT_TESTS" ]; then
+        env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE deno test --allow-all $GO_PORT_TESTS || exit 1
+      fi
+    fi
   fi
   echo "✅ Tooling-only gates passed."
   exit 0
@@ -323,8 +331,52 @@ const PRE_PUSH_CONTENT = `#!/bin/sh
 echo "
 🚀 Running Pre-push Gates..."
 
-# 1. Manifest Auto-Sync
+# Capture the ref list once from stdin so both pointer-only detection and submodule checks can read it.
+PRE_PUSH_REFS=$(mktemp)
+cat > "$PRE_PUSH_REFS"
+
+# Detect when every pushed commit only modifies exaix-dev-docs/exaix-go gitlinks.
+# Submodule push safety still runs, while parent TS type-checking, manifest regen, and Deno security tests are skipped.
+POINTER_ONLY_PUSH=1
+PUSHED_ANY_REF=0
+while read LOCAL_REF LOCAL_SHA REMOTE_REF REMOTE_SHA; do
+  if [ -z "$LOCAL_SHA" ] || [ "$LOCAL_SHA" = "0000000000000000000000000000000000000000" ]; then
+    continue
+  fi
+  PUSHED_ANY_REF=1
+  DIFF_BASE="$REMOTE_SHA"
+  if [ "$REMOTE_SHA" = "0000000000000000000000000000000000000000" ]; then
+    DIFF_BASE=""
+    for candidate in origin/main main origin/go-port go-port; do
+      if git rev-parse --verify --quiet "$candidate" >/dev/null 2>&1; then
+        DIFF_BASE=$(git merge-base "$candidate" "$LOCAL_SHA" 2>/dev/null || true)
+        if [ -n "$DIFF_BASE" ]; then
+          break
+        fi
+      fi
+    done
+  fi
+  if [ -z "$DIFF_BASE" ]; then
+    POINTER_ONLY_PUSH=0
+    break
+  fi
+  PUSH_CHANGES=$(git diff --raw --no-abbrev --no-renames --ignore-submodules=none "$DIFF_BASE".."$LOCAL_SHA" 2>/dev/null || true)
+  if [ -z "$PUSH_CHANGES" ]; then
+    continue
+  fi
+  NON_POINTER=$(printf '%s\\n' "$PUSH_CHANGES" | grep -Ev '^:160000 160000 [0-9a-f]+ [0-9a-f]+ M[[:space:]](exaix-dev-docs|exaix-go)$' || true)
+  if [ -n "$NON_POINTER" ]; then
+    POINTER_ONLY_PUSH=0
+    break
+  fi
+done < "$PRE_PUSH_REFS"
+if [ "$PUSHED_ANY_REF" -eq 0 ]; then
+  POINTER_ONLY_PUSH=0
+fi
+
+# 1. Manifest Auto-Sync (skipped for exaix-dev-docs/exaix-go gitlink-only pushes)
 #    Regenerate the documentation manifest before pushing code.
+if [ "$POINTER_ONLY_PUSH" -eq 0 ]; then
 MANIFEST_BACKUP=$(mktemp)
 cp .copilot/manifest.json "$MANIFEST_BACKUP" 2>/dev/null || true
 
@@ -332,7 +384,7 @@ echo "🔄 Regenerating .copilot/manifest.json before push..."
 deno run --allow-read --allow-write --allow-run=deno scripts/build_agents_index.ts
 if [ $? -ne 0 ]; then
   echo "❌ Error: Failed to regenerate .copilot/manifest.json."
-  rm -f "$MANIFEST_BACKUP"
+  rm -f "$MANIFEST_BACKUP" "$PRE_PUSH_REFS"
   exit 1
 fi
 
@@ -375,12 +427,13 @@ else
   git commit --amend --no-edit
   if [ $? -ne 0 ]; then
     echo "❌ Error: Failed to amend the current commit with .copilot/manifest.json."
-    rm -f "$MANIFEST_BACKUP"
+    rm -f "$MANIFEST_BACKUP" "$PRE_PUSH_REFS"
     exit 1
   fi
 fi
 
 rm -f "$MANIFEST_BACKUP"
+fi
 
 # 2. Submodule Safety Check
 #    For each submodule whose pointer changed in this push, ensure it is
@@ -389,11 +442,6 @@ rm -f "$MANIFEST_BACKUP"
 #    run) would resolve a gitlink pointing at a commit that doesn't exist yet.
 #    exaix-enterprise is deliberately excluded: CI never fetches it, so this
 #    check does not apply.
-#    Git's pre-push hook protocol feeds the ref list on stdin, which can only be
-#    consumed once — captured to a file here so both submodule checks below can
-#    each read the same ref list independently.
-PRE_PUSH_REFS=$(mktemp)
-cat > "$PRE_PUSH_REFS"
 
 # git exports GIT_DIR (and related variables) to a hook that runs in a linked worktree.
 # Left set, a git call inside the submodule reads the parent tree instead of the submodule.
@@ -466,6 +514,11 @@ check_and_push_submodule exaix-dev-docs
 check_and_push_submodule exaix-team
 
 rm -f "$PRE_PUSH_REFS"
+
+if [ "$POINTER_ONLY_PUSH" -eq 1 ]; then
+  echo "✅ Submodule pointer only (exaix-dev-docs/exaix-go); skipping parent TS type-check and Deno security tests."
+  exit 0
+fi
 
 # 3. Full Type Check (all source AND test files)
 #    The pre-push hook checks all packages, apps, and tests.
