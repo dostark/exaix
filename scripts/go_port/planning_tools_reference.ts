@@ -10,12 +10,12 @@ import { fromFileUrl } from "@std/path";
 import { prepareCompatibleChatSnapshot } from "./compatible_chat_reference.ts";
 import { type IL0ReferenceRecorder, recordL0ReferenceFromArgs, writeL0Reference } from "./l0_reference_files.ts";
 
-/** The planning-tools fixture files that this recorder owns. */
+/** The planning-tools fixture files that this recorder owns.
+ *  The Go repository keeps read_tools.json in internal/broker/testdata, so move that file after a new record. */
 export const PLANNING_TOOLS_GROUPS: readonly string[] = [
   "planning_tools.json",
   "planning_loop.json",
   "compatible_chat_tools.json",
-  "mock_tool_calls.json",
   "read_tools.json",
   "skill_match.json",
   "request_analysis.json",

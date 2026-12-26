@@ -60,7 +60,7 @@ Deno.test(
       await Deno.writeTextFile(file, content);
       const result = await make(repo, "fmt");
       assertNotEquals(result.code, 0);
-      assertStringIncludes(result.text, "gofmt needs to format");
+      assertStringIncludes(result.text, "diff format_seed.go.orig format_seed.go");
       assertEquals(await Deno.readTextFile(file), content);
     });
   },
@@ -129,7 +129,7 @@ Deno.test("go-make-hook: the installed hook blocks and accepts in an ordinary cl
     await Deno.writeTextFile(join(repo, "commit-message.txt"), COMMIT_MESSAGE);
     const rejected = await git(repo, "commit", "-F", join(repo, "commit-message.txt"));
     assertNotEquals(rejected.code, 0);
-    assertStringIncludes(rejected.text, "gofmt needs to format");
+    assertStringIncludes(rejected.text, "diff hook_seed.go.orig hook_seed.go");
     await Deno.remove(bad);
     await git(repo, "add", "-A");
     await Deno.writeTextFile(join(repo, "internal", "leaf", "hook_ok.go"), VALID_HOOK_SOURCE);
@@ -159,7 +159,7 @@ Deno.test("go-make-hook: the installed hook blocks and accepts in a submodule cl
     await Deno.writeTextFile(join(sub, "commit-message.txt"), COMMIT_MESSAGE);
     const rejected = await git(sub, "commit", "-F", join(sub, "commit-message.txt"));
     assertNotEquals(rejected.code, 0);
-    assertStringIncludes(rejected.text, "gofmt needs to format");
+    assertStringIncludes(rejected.text, "diff hook_seed.go.orig hook_seed.go");
     await Deno.remove(bad);
     await git(sub, "add", "-A");
     await Deno.writeTextFile(

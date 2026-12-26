@@ -11,7 +11,6 @@ import { join, relative } from "@std/path";
 import { stringify as stringifyYaml } from "@std/yaml";
 import {
   MemoryScope,
-  MockStrategy,
   PortalOperation,
   ProviderType,
   SkillMatchSource,
@@ -53,12 +52,7 @@ import type {
 } from "../../packages/ai/src/types.ts";
 import { ensureProviderRegistryInitialized } from "../../packages/ai/src/provider_factory.ts";
 import { ProviderRegistry } from "../../packages/ai/src/provider_registry.ts";
-import { assistantArtifactOf, type IGenerateResult, type IProviderToolCall } from "@exaix/ai/providers";
-import {
-  hashPrompt,
-  type IRecordedResponse,
-  MockLLMProvider,
-} from "../../packages/ai/src/providers/mock_llm_provider.ts";
+import { assistantArtifactOf, type IGenerateResult } from "@exaix/ai/providers";
 import {
   createCompatibleChatRequestInit,
   validateCompatibleResponse,
@@ -964,81 +958,6 @@ function buildCompatibleChatToolsFile(): IRecordedFile {
     messages: messageCases,
     requests,
     responses,
-  });
-}
-
-async function buildMockToolCallsFile(scratch: string): Promise<IRecordedFile> {
-  const prompt = "planning round 1 prompt";
-  const callSite = { scenarioId: "plan-tools", stepId: "round-1", callIndex: 0 };
-  const toolCall: IProviderToolCall = { id: "toolu_01", name: ToolName.READ_FILE, input: { path: "src/alpha.ts" } };
-  const secondCall: IProviderToolCall = {
-    id: "toolu_02",
-    name: ToolName.LIST_DIRECTORY,
-    input: { path: "src" },
-  };
-  const recordingOne: IRecordedResponse = {
-    promptHash: hashPrompt(prompt),
-    promptPreview: "planning round 1",
-    response: "",
-    model: "mock:gpt-5.2-pro",
-    tokens: { input: 100, output: 0 },
-    recordedAt: "2026-09-23T00:00:00.000Z",
-    callSite,
-    toolCalls: [toolCall],
-  };
-  const recordingMulti: IRecordedResponse = {
-    ...recordingOne,
-    callSite: { scenarioId: "plan-tools", stepId: "round-multi", callIndex: 1 },
-    toolCalls: [toolCall, secondCall],
-  };
-  const defs = buildNativeToolDefinitions(readOnlyEditorTools()).slice(0, 2);
-  const provider = new MockLLMProvider(MockStrategy.RECORDED, { recordings: [recordingOne, recordingMulti] });
-  const withTools = await provider.generate(prompt, { callSite, tools: defs });
-  const withoutTools = await provider.generate(prompt, { callSite });
-  const multiTools = await provider.generate(prompt, {
-    callSite: recordingMulti.callSite,
-    tools: defs,
-  });
-
-  const corruptDir = join(scratch, "mock-corrupt");
-  await Deno.mkdir(corruptDir, { recursive: true });
-  await Deno.writeTextFile(
-    join(corruptDir, "bad.json"),
-    JSON.stringify({
-      promptHash: "x",
-      promptPreview: "corrupt",
-      response: "",
-      model: "mock:gpt-5.2-pro",
-      tokens: { input: 1, output: 1 },
-      recordedAt: "2026-09-23T00:00:00.000Z",
-      callSite,
-      toolCalls: [{ id: 5 }],
-    }),
-  );
-  let corruptError: string | null = null;
-  try {
-    new MockLLMProvider(MockStrategy.RECORDED, { fixtureDir: corruptDir });
-  } catch (err) {
-    corruptError = (err instanceof Error ? err.message : String(err)).replaceAll(corruptDir, "<corrupt_dir>");
-  }
-
-  return header("mock_tool_calls.json", {
-    cases: [
-      { id: "replayed_with_tools", recording: jsonClone(recordingOne), with_tools: true, result: jsonClone(withTools) },
-      {
-        id: "omitted_without_tools",
-        recording: jsonClone(recordingOne),
-        with_tools: false,
-        result: jsonClone(withoutTools),
-      },
-      {
-        id: "multiple_tool_calls",
-        recording: jsonClone(recordingMulti),
-        with_tools: true,
-        result: jsonClone(multiTools),
-      },
-    ],
-    corrupt_error: corruptError,
   });
 }
 
@@ -2284,7 +2203,6 @@ async function main(): Promise<void> {
     planningToolsFile,
     await buildPlanningLoopFile(registry, fixtureRoot),
     buildCompatibleChatToolsFile(),
-    await buildMockToolCallsFile(scratch),
     await buildReadToolsFile(registry, fixtureRoot),
     await buildSkillMatchFile(scratch),
     await buildRequestAnalysisFile(scratch),

@@ -9,8 +9,33 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 jobs:
-  sequential-test-suite:
+  # Runs the scope of `deno task test_verbose`, split into parallel groups.
+  # tests/infra/ci_test_groups_test.ts proves that each test file runs in exactly one group.
+  # An --ignore flag replaces the test exclusions of deno.json, so a group repeats those it needs.
+  test-suite:
+    name: "test-suite (${{ matrix.group }})"
     runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - group: go-make
+            args: tests/scripts/go_make_gates_test.ts
+          - group: go-lint
+            args: tests/scripts/go_lint_gates_test.ts exaix-team/
+          - group: go-commitmsg
+            args: tests/scripts/go_commitmsg_gates_test.ts
+          - group: tests
+            args: >-
+              tests/
+              --ignore=tests/scenario_framework/fixtures/,tests/scripts/go_make_gates_test.ts,tests/scripts/go_lint_gates_test.ts,tests/scripts/go_commitmsg_gates_test.ts
+          - group: lint-policy
+            args: packages/lint-policy/
+          - group: packages-apps
+            args: >-
+              packages/ apps/
+              --ignore=packages/lint-policy/,packages/tui/tests/,apps/tui/tests/
     steps:
       - name: "Checkout repository"
         uses: actions/checkout@v4
@@ -49,27 +74,8 @@ jobs:
       - name: "Build agent index (generate .copilot/chunks/)"
         run: deno run --allow-read --allow-write scripts/build_agents_index.ts
 
-      - name: "Check for Team-edition changes"
-        id: team-check
-        run: |
-          BASE="${GITHUB_BASE_REF:-main}"
-          if git rev-parse --verify "$BASE" >/dev/null 2>&1; then
-            CHANGED=$(git diff --name-only "$BASE"...HEAD 2>/dev/null || git diff --name-only HEAD~1 HEAD 2>/dev/null || echo "")
-          else
-            CHANGED=$(git diff --name-only HEAD~1 HEAD 2>/dev/null || echo "")
-          fi
-          if echo "$CHANGED" | grep -qE '^exaix-team/|^apps/common/|^scripts/ci\.ts|^deno\.json|^\.github/workflows/'; then
-            echo "team_changed=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "team_changed=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: "Run sequential test suite (Solo)"
-        run: deno task test_verbose
-
-      - name: "Run Team edition tests"
-        if: steps.team-check.outputs.team_changed == 'true'
-        run: deno task test:team
+      - name: "Run the test group"
+        run: deno test --allow-all ${{ matrix.args }}
 
   eval-quick:
     runs-on: ubuntu-latest
