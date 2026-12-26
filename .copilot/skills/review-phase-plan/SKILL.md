@@ -716,8 +716,7 @@ Record every proposed blocking finding in the Direction 2 triage table defined i
 dispositions `accept`, `correct in place`, `defer with owner`, `reject`, `duplicate`, or
 `split scope`. Missing adjudicators, unsupported rejections, unowned deferrals, missing duplicate
 links, or missing scope baselines stay open; only a fresh independent review may score after
-remediation. For Go phase reviews, hand off caller-witness verification to
-`exaix-go/.agents/skills/review-phase-plan/SKILL.md`.
+remediation. For Go phase reviews, follow `exaix-go/.agents/skills/review-phase-plan/SKILL.md`.
 
 ## Output format
 
