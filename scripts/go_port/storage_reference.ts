@@ -15,7 +15,7 @@ import type { IStoredRow } from "./core_l1_journal_reference.ts";
 import { loadManifest, verifySnapshot } from "./conformance/generate.ts";
 import { assertTargetAllowed, cloneSnapshot } from "./preserve_snapshot.ts";
 
-export interface IJournalIntegrityResult {
+interface IJournalIntegrityResult {
   readonly ok: boolean;
   readonly rows_checked: number;
   readonly unhashed_prefix: number;
@@ -24,7 +24,7 @@ export interface IJournalIntegrityResult {
   readonly actual_hash: string | null;
 }
 
-export interface IRecordedStorage {
+interface IRecordedStorage {
   /** The schema JSON text, with tables sorted by name. */
   readonly schema: string;
   /** The committed database bytes. */
@@ -39,7 +39,7 @@ interface IStorageReference {
   readonly expected: IJournalIntegrityResult;
 }
 
-export type TStorageRunner = (snapshot: string, runDir: string) => Promise<IRecordedStorage>;
+type TStorageRunner = (snapshot: string, runDir: string) => Promise<IRecordedStorage>;
 
 interface IStorageManifest {
   readonly schema_version: number;
@@ -51,15 +51,15 @@ interface IStorageManifest {
 }
 
 /** The command outcomes that the fixture records, in fixture order. */
-export type TVerifyOutcomeName = "verified" | "failed" | "escaped" | "damaged_head";
+type TVerifyOutcomeName = "verified" | "failed" | "escaped" | "damaged_head";
 
 /** One pinned command outcome row with its case name. */
-export interface IVerifyOutcomeCase {
+interface IVerifyOutcomeCase {
   readonly name: TVerifyOutcomeName;
   readonly row: IStoredRow;
 }
 
-export type TVerifyOutcomeRunner = (
+type TVerifyOutcomeRunner = (
   snapshot: string,
   workDir: string,
   source: string,
