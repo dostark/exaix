@@ -10,7 +10,7 @@ scope: dev
 title: "Post-Gap Analysis Skill (#review-phase-code)"
 description: Deep post-implementation review of a phase planning document — verifies what was built against the plan, delegates code quality review to #review-code, finds gaps, and writes remediation steps back into the document
 short_summary: "Deep review of an existing phase planning document: checks implementation against plan, delegates code quality to #review-code, finds gaps, and writes remediation steps back into the document."
-version: "1.10.2"
+version: "1.11.0"
 topics: [
   "planning",
   "gap-analysis",
@@ -162,7 +162,9 @@ interfaces, or metrics. Example adversarial cases: cancellation, abandonment, an
 lifecycle; partial completion for multi-stage; invalid-but-well-typed value for a
 constrained output. A done step does not prove an outcome — if an outcome can fail while
 every criterion passes, it needs its own trace + probe. A tracked limitation stays a gap if
-it prevents a required outcome.
+it prevents a required outcome. Run a daemon or process-boundary outcome with the default
+configuration, across a restart and with a failing dependency. A test that gates an event or
+changes a default that production does not is not evidence for the production sequence.
 
 A step that relaxes a filter, guard or default (an unknown value passes, a missing field is
 allowed) needs a probe over every registered subject. List the providers, tools or roles from
@@ -182,14 +184,6 @@ mean the check never ran. Verify a seeded violation fails through the real entry
 For generated or installed artifacts, compare the producer revision and configuration with the
 current inputs: checksums prove integrity, not freshness. Run the deployed consumer against a
 known violation rather than treating a valid manifest as proof of current behavior.
-
-When a plan cites a recorded replay or witness artifact, compare its recorded file set,
-`overlay_digest`, `implementation_line_count`, `proof_ratio` (or `N/A — <reason>` when no formal
-surface exists), `plan_revision`/`plan_digest`, commands/results and proof results with the
-committed closure (`git show`/`git diff`). Recompute the recorded digest method (for Direction 1,
-sorted `path:sha256(file bytes)` lines with a trailing newline) and confirm it matches. A record
-produced from a superseded file set or implementation is stale: record it as an `evidence` gap
-and require a fresh replay on the committed implementation.
 
 Check each step's recorded evidence against the command output: it names the exact command,
 exit status and observed pass/fail/skip counts; a bare "passed" or missing count is an evidence
@@ -308,7 +302,7 @@ correct implementation of the plan as written still have this gap?
 **Missed by.** Tag each `plan` and `evidence` gap in the Gap Summary `Missed by` column with
 the process check that should have found it: `review-phase-plan Phase <n>` only when the
 approved plan text, contract or test plan already carried the defect and the review read past
-it; for a later evidence record, step note, witness freshness or closing record produced after
+it; for a later evidence record, step note or closing record produced after
 approval, name the owning later check (`next-steps` step 14a, `review-phase-code` Phase 2, the
 closing stage) instead. Use `no check` when no rule covers it. Write `—` for an `impl` gap.
 Each `no check` row is a mandatory skill patch in #self-improvement-retro.
@@ -394,6 +388,10 @@ pre-commit gate rejects the commit with "A phase
 plan step is missing or has an invalid step-manifest" otherwise, at commit time only. Author criteria as
 `- [ ] <text>` and tests as `` `<name>` `` (aspirational, no `→` path) — #next-steps rewrites
 met items to the done form; the gate blocks any `- [ ]` left in a committed step.
+
+No plan review reads these steps. Before the commit, check each step that changes behavior
+against [review-phase-plan](../review-phase-plan/SKILL.md) Phase 2E, and add a documentation
+Action for each effect that an operator can see.
 
 A remediation step that needs an environment the review lacks (a host, a credential, an
 owner action) must not gate the other steps. Put it after the §3D documentation step, and

@@ -5,7 +5,7 @@ scope: dev
 title: "Self-Improvement Loop (#self-improvement)"
 description: "Detect instruction gaps during work, patch .copilot/ docs safely with minimal test-backed updates, and run the terminal phase-loop retrospective (self-improvement-retro) that catches and fixes problematic places in the phase development process — skills, instructions, .copilot structure"
 short_summary: "Detect instruction gaps during work and patch .copilot/ docs safely with minimal, test-backed updates; run the terminal phase-loop retro to fix skill, instruction, and .copilot structure gaps."
-version: "1.4.0"
+version: "1.4.1"
 topics: ["self-improvement", "instruction-adequacy", "retrospective", "agents", "maintenance", "rag", "process"]
 qwen_skill: self-improvement
 ---
@@ -162,7 +162,8 @@ Position in the loop — this skill is the terminal step:
      finding before the owner answers.
    - **Escaped gap with `Missed by: no check`** (the Post-Gap Gap Summary) → a mandatory
      patch: add the missing check to the review skill phase that owns the area. It cannot
-     be DEFERRED or REJECTED.
+     be DEFERRED or REJECTED. When an existing rule covers the gap, the tag is wrong: correct
+     it to name that rule, and treat the gap as an execution miss.
    - Each finding gets one of: **PATCHED** (with the diff), **DEFERRED** (with reason +
      owner), **REJECTED** (with rationale), **DECISION** (waiting for the owner) or
      **PENDING** (a code step that has not landed). No finding dies silently.

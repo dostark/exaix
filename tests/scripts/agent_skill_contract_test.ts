@@ -2,7 +2,7 @@
  * @module AgentSkillContractTest
  * @path tests/scripts/agent_skill_contract_test.ts
  * @description Verifies Go and parent planning skills, sidecars, planning README,
- *   witness evidence rules, Direction 2 triage replay, and Go product-doc hygiene.
+ *   Direction 2 triage replay, and Go product-doc hygiene.
  * @architectural-layer Test
  * @related-files [tests/scripts/dogfood_skill_folders_test.ts, tests/fixtures/skills/approved_skill_revisions.json]
  */
@@ -27,22 +27,6 @@ const TRIAGE_DISPOSITIONS = [
 
 type TriageDisposition = (typeof TRIAGE_DISPOSITIONS)[number];
 
-interface IWitnessRecord {
-  portal: "exaix-go" | "exaix-self";
-  direction: "D1" | "D3";
-  baseSha?: string;
-  planRevision?: string;
-  reviewedRevision?: string;
-  planDigest?: string;
-  overlayDigest?: string;
-  step: number;
-  closureSteps: number[];
-  expectedFiles: string[];
-  observedFiles: string[];
-  negativeControl?: string;
-  behavioralExample?: string;
-}
-
 interface ITriageEntry {
   findingId: string;
   author: string;
@@ -59,32 +43,6 @@ interface ITriageEntry {
   scopeBaseline?: string;
   priorHistory?: string[];
   freshVerification?: boolean;
-}
-
-function validateWitnessEvidence(record: IWitnessRecord): string[] {
-  if (record.portal !== "exaix-go") {
-    return [];
-  }
-  const errors: string[] = [];
-  if (!record.baseSha?.trim()) errors.push("missing base_sha");
-  if (!record.planRevision?.trim()) errors.push("missing plan_revision");
-  if (record.reviewedRevision && record.planRevision !== record.reviewedRevision) {
-    errors.push("stale plan_revision");
-  }
-  if (!record.planDigest?.trim()) errors.push("missing plan_digest");
-  if (record.direction === "D1" && !record.overlayDigest?.trim()) {
-    errors.push("missing overlay_digest");
-  }
-  if (record.expectedFiles.length === 0) errors.push("empty expected_files");
-  if (record.expectedFiles.join("|") !== record.observedFiles.join("|")) {
-    errors.push("expected_files mismatch");
-  }
-  if (record.closureSteps.some((stepNum) => stepNum > record.step)) {
-    errors.push("future step in closure");
-  }
-  if (!record.negativeControl?.trim()) errors.push("missing negative_control");
-  if (!record.behavioralExample?.trim()) errors.push("missing behavioral_example");
-  return errors;
 }
 
 function evaluateTriageEntry(entry: ITriageEntry): { open: boolean; reasons: string[] } {
@@ -158,27 +116,21 @@ Deno.test("TestPlanningSkillScope", async () => {
   const parentRemediate = byName.get("remediate-plan-gaps")!;
 
   const parentPlanConstraints = parentPlan.constraints ?? [];
-  const parentPlanOutputs = parentPlan.output_requirements ?? [];
   const parentReviewConstraints = parentReview.constraints ?? [];
   const parentReviewOutputs = parentReview.output_requirements ?? [];
   const parentRemediateConstraints = parentRemediate.constraints ?? [];
   assertArrayIncludes(
     parentPlanConstraints,
-    ["For Go phases only, attach compiled caller-witness evidence per exaix-go/.agents/skills/plan/SKILL.md"],
-    "plan sidecar must require compiled caller-witness evidence for Go phases",
-  );
-  assertArrayIncludes(
-    parentPlanOutputs,
-    ["For Go phases only, compiled caller-witness evidence record per planning/README.md"],
-    "plan sidecar must require the compiled caller-witness evidence record output",
+    ["For Go phases only, follow exaix-go/.agents/skills/plan/SKILL.md"],
+    "plan sidecar must hand Go phases off to the Go plan skill",
   );
   assertArrayIncludes(
     parentReviewConstraints,
     [
-      "For Go phases only, verify compiled caller-witness evidence per " +
+      "For Go phases only, follow " +
       "exaix-go/.agents/skills/review-phase-plan/SKILL.md; require independent Direction 2 triage before remediation",
     ],
-    "review-phase-plan sidecar must require Go witness verification and Direction 2 triage",
+    "review-phase-plan sidecar must require the Go handoff and Direction 2 triage",
   );
   assertArrayIncludes(
     parentReviewOutputs,
@@ -219,10 +171,8 @@ Deno.test("TestPlanningSkillScope", async () => {
   );
   const planningReadme = await Deno.readTextFile(join(REPO_ROOT, "exaix-dev-docs", "planning", "README.md"));
 
-  for (const token of ["make witness", "docs/tooling.md", "base_sha", "overlay_digest", "negative_control"]) {
-    assertStringIncludes(goPlan, token, `Go plan skill missing ${token}`);
-  }
-  for (const token of ["make witness", "independent adjudication", "READY_FOR_IMPLEMENTATION", "R ≥ 80"]) {
+  assertStringIncludes(goPlan, "docs/tooling.md", "Go plan skill missing docs/tooling.md");
+  for (const token of ["independent adjudication", "READY_FOR_IMPLEMENTATION", "R ≥ 80"]) {
     assertStringIncludes(goReview, token, `Go review-phase-plan skill missing ${token}`);
   }
   for (const token of ["triage", "RE_REVIEW_REQUIRED", "independent"]) {
@@ -230,7 +180,6 @@ Deno.test("TestPlanningSkillScope", async () => {
   }
   for (
     const token of [
-      "### Boundary Witness Evidence (Go Phases)",
       "### Direction 2 Blocker Triage",
       "GAP_REMEDIATION_IN_PROGRESS",
       "RE_REVIEW_REQUIRED",
@@ -241,78 +190,14 @@ Deno.test("TestPlanningSkillScope", async () => {
     assertStringIncludes(planningReadme, token, `planning/README.md missing ${token}`);
   }
 
-  // Witness protocol replay: valid, invalid, and TypeScript-unaffected cases.
-  const validGo: IWitnessRecord = {
-    portal: "exaix-go",
-    direction: "D1",
-    baseSha: "94ea75886dcad9d7e803bf139c42740ff478d40a",
-    planRevision: "66f19ca",
-    reviewedRevision: "66f19ca",
-    planDigest: "sha256:plan",
-    overlayDigest: "sha256:overlay",
-    step: 4,
-    closureSteps: [1, 2, 3, 4],
-    expectedFiles: ["internal/daemon/service.go", "internal/daemon/caller_test.go"],
-    observedFiles: ["internal/daemon/service.go", "internal/daemon/caller_test.go"],
-    negativeControl: "removed CompleteRound -> compile error",
-    behavioralExample: "revoked grant parks attempt",
-  };
-  assertEquals(validateWitnessEvidence(validGo), []);
-  assertEquals(
-    validateWitnessEvidence({
-      portal: "exaix-self",
-      direction: "D1",
-      step: 1,
-      closureSteps: [1],
-      expectedFiles: [],
-      observedFiles: [],
-    }),
-    [],
-    "TypeScript task must not require Go witness evidence",
-  );
-  assertArrayIncludes(validateWitnessEvidence({ ...validGo, baseSha: "" }), ["missing base_sha"]);
-  assertArrayIncludes(
-    validateWitnessEvidence({ ...validGo, planRevision: "", reviewedRevision: undefined }),
-    ["missing plan_revision"],
-  );
-  assertArrayIncludes(validateWitnessEvidence({ ...validGo, planRevision: "old" }), ["stale plan_revision"]);
-  assertArrayIncludes(validateWitnessEvidence({ ...validGo, planDigest: "" }), ["missing plan_digest"]);
-  assertArrayIncludes(validateWitnessEvidence({ ...validGo, overlayDigest: "" }), ["missing overlay_digest"]);
-  assertArrayIncludes(validateWitnessEvidence({ ...validGo, expectedFiles: [], observedFiles: [] }), [
-    "empty expected_files",
-  ]);
-  assertArrayIncludes(
-    validateWitnessEvidence({ ...validGo, observedFiles: ["internal/daemon/service.go"] }),
-    ["expected_files mismatch"],
-  );
-  assertEquals(
-    validateWitnessEvidence({ ...validGo, direction: "D3", overlayDigest: "" }),
-    [],
-    "Direction 3 witness must not require overlay_digest",
-  );
-  assertArrayIncludes(validateWitnessEvidence({ ...validGo, closureSteps: [1, 5] }), ["future step in closure"]);
-  assertArrayIncludes(validateWitnessEvidence({ ...validGo, negativeControl: "" }), ["missing negative_control"]);
-  assertArrayIncludes(validateWitnessEvidence({ ...validGo, behavioralExample: "" }), ["missing behavioral_example"]);
-
-  // Go product-doc stealth check scoped to witness documentation and README.
-  const toolingDoc = await Deno.readTextFile(join(REPO_ROOT, "exaix-go", "docs", "tooling.md"));
-  const witnessSectionIdx = toolingDoc.indexOf("### Witness gate");
-  const pinSectionIdx = toolingDoc.indexOf("## Updating the pin");
-  assert(
-    witnessSectionIdx >= 0 && pinSectionIdx > witnessSectionIdx,
-    "exaix-go/docs/tooling.md must place ### Witness gate before ## Updating the pin",
-  );
-  const witnessDocSlice = toolingDoc.slice(witnessSectionIdx, pinSectionIdx);
+  // Go product-doc stealth check scoped to README.
   const goReadme = await Deno.readTextFile(join(REPO_ROOT, "exaix-go", "README.md"));
   for (const forbidden of [".copilot/", "exaix-dev-docs", "TypeScript"]) {
-    assertFalse(witnessDocSlice.includes(forbidden), `tooling.md witness docs contain forbidden token ${forbidden}`);
     assertFalse(goReadme.includes(forbidden), `exaix-go/README.md contains forbidden token ${forbidden}`);
   }
   const phasePattern = /\bPhase\s+\d+\b/;
   const decisionPattern = /\bD-\d+-\d+\b/;
-  assertFalse(phasePattern.test(witnessDocSlice), "tooling.md witness docs contain a phase number");
   assertFalse(phasePattern.test(goReadme), "exaix-go/README.md contains a phase number");
-  assertFalse(decisionPattern.test(witnessDocSlice), "tooling.md witness docs contain a decision ID");
   assertFalse(decisionPattern.test(goReadme), "exaix-go/README.md contains a decision ID");
 });
 

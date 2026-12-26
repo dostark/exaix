@@ -10,7 +10,7 @@ scope: dev
 title: "Pre-Gap Analysis Skill (#review-phase-plan)"
 description: Pre-implementation gap analysis of a phase planning document — finds ambiguities, missing contracts, and security risks before coding starts
 short_summary: "Review a phase plan against source, security, tests, reachability, and step workload; identify overloaded steps and specify bounded splits."
-version: "1.15.2"
+version: "1.16.0"
 topics: [
   "planning",
   "gap-analysis",
@@ -355,6 +355,8 @@ relies on, name the independent source of each compared side; reject a check tha
 value with itself or a copy of itself. For each encoder/decoder or client/server pair, compare
 bounds, defaults and refusal sets symmetrically. For every timeout, dial or deadline the plan
 relies on, name its context or deadline source and show it derives from the operation contract.
+For each loop that starts a process, does I/O or waits for each item, state the total at the
+largest supported input.
 
 ### Phase 2C — Side-Effect Audit (codebase-level)
 
@@ -403,11 +405,13 @@ it. Verify the rows and add the missing ones. For each outcome, check every cate
    stored state names its key, and the key is the identity that admits or owns the entity.
 1. **Every mode through the real component** — each value of a mode or opt-in setting,
    against the real collaborator (the configured provider, store or daemon), not a scripted
-   double.
+   double. Include the default configuration, a restart of the process that loses its
+   in-memory state, an ordinary project as input and the oldest supported tool version.
 1. **Hostile input and output** — oversized, malformed or non-UTF-8 input; model or user
    text that is printed to a terminal or a log (control and bidirectional characters).
 1. **Repetition and concurrency** — the same action twice, two actors at once, a stale
-   request after a state change.
+   request after a state change. When actors share a slot, a deadline or a budget, state
+   with the default values what the last one still gets.
 
 Each row names the planned test that fails when the case breaks the outcome. A row with no
 planned test is a 🟡 Feasibility gap when the behavior is undecided and a 🟠 Testing gap when
@@ -716,8 +720,7 @@ Record every proposed blocking finding in the Direction 2 triage table defined i
 dispositions `accept`, `correct in place`, `defer with owner`, `reject`, `duplicate`, or
 `split scope`. Missing adjudicators, unsupported rejections, unowned deferrals, missing duplicate
 links, or missing scope baselines stay open; only a fresh independent review may score after
-remediation. For Go phase reviews, hand off caller-witness verification to
-`exaix-go/.agents/skills/review-phase-plan/SKILL.md`.
+remediation. For Go phase reviews, follow `exaix-go/.agents/skills/review-phase-plan/SKILL.md`.
 
 ## Output format
 
