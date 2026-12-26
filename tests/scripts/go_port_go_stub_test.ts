@@ -90,7 +90,8 @@ Deno.test(
     assertStringIncludes(workflow, 'go-version: "1.27.5"');
     assertStringIncludes(workflow, "GOTOOLCHAIN: local");
     assertStringIncludes(workflow, "fetch-depth: 0");
-    assertStringIncludes(workflow, "make ci");
+    assertStringIncludes(workflow, "run: make ci-gates");
+    assertStringIncludes(workflow, "run: make ci-test");
     const checkTargets = makefile.split("\n").find((line) => line.startsWith("CHECK_TARGETS :=")) ?? "";
     const stepTargets = makefile.split("\n").find((line) => line.startsWith("STEP_STATIC_TARGETS :=")) ?? "";
     const combinedTargets = `${stepTargets} ${checkTargets}`;
@@ -102,7 +103,13 @@ Deno.test(
       const command of [
         "vet ./...",
         "-race",
-        "test -timeout 20m $$race ./...",
+        "ci-gates: vuln $(STEP_STATIC_TARGETS) build-all",
+        "$(MAKE) test RACE=1",
+        "$(GO) test -timeout 20m",
+        "list ./...",
+        // The same pattern selects one half of the CLI tests and skips the other half.
+        "-run '$(CLI_SPLIT)' ./cmd/exaix",
+        "-skip '$(CLI_SPLIT)' ./cmd/exaix",
         "mod tidy -diff",
         "mod verify",
         "tools/lint",

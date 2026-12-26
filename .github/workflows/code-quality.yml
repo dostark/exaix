@@ -268,13 +268,13 @@ jobs:
       - name: "Build Solo edition"
         run: deno task build:solo
 
-      - name: "Test Solo edition (excludes exaix-team/)"
-        run: deno task test:solo
-
       - name: "Build Team edition"
         run: deno task build:team
 
+      # On a push, the test-suite job of merge-validation.yml runs these tests. That workflow does
+      # not run on a pull request, so the suite runs here. It includes the Solo tests.
       - name: "Test Team edition (includes exaix-team/)"
+        if: github.event_name == 'pull_request'
         run: deno task test:team
 
       - name: "Team edition smoke test"
