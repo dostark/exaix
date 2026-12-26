@@ -16,9 +16,16 @@ import {
 
 const ROOT = fromFileUrl(new URL("../../", import.meta.url));
 const COMMITTED_DIR = join(ROOT, "exaix-go", "internal", "core", "l0", "testdata", "reference");
+const READ_TOOLS = "read_tools.json";
+const READ_TOOLS_DIR = join(ROOT, "exaix-go", "internal", "broker", "testdata");
 const HOST_MODULE = join(ROOT, "scripts", "go_port", "planning_tools_reference.ts");
 const COLLECTOR_MODULE = join(ROOT, "scripts", "go_port", "planning_tools_collect.ts");
 const MANIFEST = "manifest.json";
+
+/** The committed copy of a recorded file. The broker package owns read_tools.json. */
+function committedPath(name: string): string {
+  return join(name === READ_TOOLS ? READ_TOOLS_DIR : COMMITTED_DIR, name);
+}
 
 async function recordInto(snapshot: string, target: string): Promise<void> {
   await Deno.mkdir(target, { recursive: true });
@@ -30,7 +37,7 @@ const GREP_VERSION_LINE = /^ {2}"grep_version": "grep \(GNU grep\) \d+(?:\.\d+)*
 const READ_TOOLS_DIGEST_LINE = /^ {4}"read_tools\.json": "[0-9a-f]+",\n/m;
 
 function comparableReference(name: string, text: string): string {
-  if (name === "read_tools.json") {
+  if (name === READ_TOOLS) {
     // Runner GNU grep versions vary. Compare recorded behavior with this version field normalized.
     assert(GREP_VERSION_LINE.test(text), "read_tools.json records a GNU grep version");
     return text.replace(GREP_VERSION_LINE, '  "grep_version": "grep (GNU grep) <version>",');
@@ -57,7 +64,7 @@ Deno.test("go-port-planning-tools-reference: the frozen snapshot reproduces the 
       for (const name of [...PLANNING_TOOLS_GROUPS, MANIFEST]) {
         assertEquals(
           comparableReference(name, await Deno.readTextFile(join(target, name))),
-          comparableReference(name, await Deno.readTextFile(join(COMMITTED_DIR, name))),
+          comparableReference(name, await Deno.readTextFile(committedPath(name))),
           `${run} ${name}`,
         );
       }

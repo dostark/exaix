@@ -102,7 +102,7 @@ Deno.test(
       const command of [
         "vet ./...",
         "-race",
-        "test $$race ./...",
+        "test -timeout 20m $$race ./...",
         "mod tidy -diff",
         "mod verify",
         "tools/lint",
