@@ -12,6 +12,7 @@
  */
 
 import { parse as parseYaml } from "@std/yaml";
+import { isNumber, isObjectValue } from "./go_port/value_guards.ts";
 import { readGit } from "./plan_git.ts";
 
 /** Options for verifying a completed plan step boundary. */
@@ -90,10 +91,10 @@ function parseDependsOn(section: string): number[] | null {
       const raw = block.join("\n");
       if (raw.includes(MANIFEST_MARKER)) {
         const parsed = parseYaml(raw);
-        if (parsed && typeof parsed === "object" && "depends_on" in parsed) {
+        if (isObjectValue(parsed) && "depends_on" in parsed) {
           const deps = (parsed as IParsedManifest).depends_on;
           if (Array.isArray(deps)) {
-            return deps.filter((v): v is number => typeof v === "number");
+            return deps.filter(isNumber);
           }
         }
         return [];

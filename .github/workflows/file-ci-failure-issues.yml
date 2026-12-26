@@ -2,7 +2,7 @@ name: File CI Failure Issues
 
 on:
   workflow_run:
-    workflows: ["Code Quality Gates", "Test Suite", "Tests & Coverage"]
+    workflows: ["Code Quality Gates", "Main Validation", "Tests & Coverage"]
     types: [completed]
 
 permissions:

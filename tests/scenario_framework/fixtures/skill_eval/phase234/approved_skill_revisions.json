@@ -4,5 +4,5 @@
   {"name":"test-development","root":"dogfood","revision":"eb1800cc-838a-55ce-b34e-6ebd17065424","sha256":"95bd7940fec23b25a6a4f817f9438835de1224bbc950dabf0e2f64b14ae9b29a"},
   {"name":"tdd-methodology","root":"blueprint","revision":"f6a8d028-3d2d-5073-ab70-83950754fd9a","sha256":"4ee3d2fa2ab786da66909f0b9f4b0ad2322a0ae0722f7982f220e17c21f5bd72"},
   {"name":"requirements-analysis","root":"blueprint","revision":"3e3f704c-deab-590e-98c0-a2cc2423f1b1","sha256":"fe788a254b04bb62e4b8d2380a57e381ffddff488c82fd20cf9f7dc848325433"},
-  {"name":"plan","root":"dogfood","revision":"7a808fd3-7c80-5b1f-8964-90b553e0bcac","sha256":"96d9e3f6578ad48e2276f1840cb22209ee8c3de51346cc33472000d0e878a6e7"}
+  {"name":"plan","root":"dogfood","revision":"53b6cb7c-42a1-51f4-aa24-ac6f92441d2d","sha256":"0214ff6549057ba27a7661330a4d1569eb964061044d52c8df2c23ddde2fd1c8"}
 ]
