@@ -10,7 +10,7 @@ scope: dev
 title: "Post-Gap Analysis Skill (#review-phase-code)"
 description: Deep post-implementation review of a phase planning document — verifies what was built against the plan, delegates code quality review to #review-code, finds gaps, and writes remediation steps back into the document
 short_summary: "Deep review of an existing phase planning document: checks implementation against plan, delegates code quality to #review-code, finds gaps, and writes remediation steps back into the document."
-version: "1.11.0"
+version: "1.12.0"
 topics: [
   "planning",
   "gap-analysis",
@@ -219,6 +219,10 @@ Per new interface/type/output field:
    unguarded entrypoint) — verify flagged rows by hand, first not last.
 1. Reconcile declared limitations with required outcomes — a deferral explains absence, it
    does not prove the phase solves its problem.
+1. **Catalog additions** — for every new tool, action, option, config key, refusal reason or
+   enum value added to an existing catalog or switch, list every consumer that mirrors the
+   catalog: validation, dispatch, prompt/ACI guidance, refusal lists and docs. Confirm each
+   consumer has an entry and a test covers the full offered set, both default and enabled.
 
 ### Phase 2c — Module Convention Probe
 
