@@ -172,10 +172,11 @@ Deno.test("TestPlanningSkillScope", async () => {
   const planningReadme = await Deno.readTextFile(join(REPO_ROOT, "exaix-dev-docs", "planning", "README.md"));
 
   assertStringIncludes(goPlan, "docs/tooling.md", "Go plan skill missing docs/tooling.md");
-  for (const token of ["independent adjudication", "READY_FOR_IMPLEMENTATION", "R ≥ 80"]) {
-    assertStringIncludes(goReview, token, `Go review-phase-plan skill missing ${token}`);
+  // Go review-phase-plan (v2.1+) uses a 4-gate binary verdict (retiring v1 R >= 80 scoring).
+  for (const token of ["READY_FOR_IMPLEMENTATION", "4-gate"]) {
+    assertStringIncludes(goReview.toLowerCase(), token.toLowerCase(), `Go review-phase-plan skill missing ${token}`);
   }
-  for (const token of ["triage", "RE_REVIEW_REQUIRED", "independent"]) {
+  for (const token of ["RE_REVIEW_REQUIRED"]) {
     assertStringIncludes(goRemediate, token, `Go remediate-plan-gaps skill missing ${token}`);
   }
   for (
@@ -218,9 +219,9 @@ Deno.test("TestTriageRecordReplay", async () => {
     assertStringIncludes(planningReadme, disposition, `planning/README.md missing disposition ${disposition}`);
     assertStringIncludes(parentReview, disposition, `parent review skill missing disposition ${disposition}`);
     assertStringIncludes(parentRemediate, disposition, `parent remediate skill missing disposition ${disposition}`);
-    assertStringIncludes(goReview, disposition, `Go review skill missing disposition ${disposition}`);
-    assertStringIncludes(goRemediate, disposition, `Go remediate skill missing disposition ${disposition}`);
   }
+  assertStringIncludes(goReview, "READY_FOR_IMPLEMENTATION", "Go review skill missing READY_FOR_IMPLEMENTATION");
+  assertStringIncludes(goRemediate, "RE_REVIEW_REQUIRED", "Go remediate skill missing RE_REVIEW_REQUIRED");
 
   const base: ITriageEntry = {
     findingId: "263-U1",

@@ -7,9 +7,10 @@
 
 import { assert, assertStringIncludes } from "@std/assert";
 
+// exaix-go/.agents/skills/remediate-plan-gaps/SKILL.md moved to v2.x contract-only remediation.
+// Keep v1 prose assertions scoped to the parent .copilot skill.
 const REMEDIATE_PLAN_SKILLS = [
   ".copilot/skills/remediate-plan-gaps/SKILL.md",
-  "exaix-go/.agents/skills/remediate-plan-gaps/SKILL.md",
 ];
 
 for (const path of REMEDIATE_PLAN_SKILLS) {

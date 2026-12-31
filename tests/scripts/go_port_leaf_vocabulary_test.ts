@@ -4,7 +4,7 @@
  * @description Compares every exported value of the Go leaf core vocabulary with the frozen TypeScript reference.
  * @architectural-layer Test
  */
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import { join, toFileUrl } from "@std/path";
 import type { JSONValue } from "@exaix/core/types";
 import { withTempDir } from "@exaix/testing";
@@ -14,6 +14,11 @@ import { checkout, copy, GO, GO_PATH, run } from "./helpers/go_checkout_fixture.
 
 const LEAF = join("internal", "leaf");
 const ENUM_FILES = ["core_enums.go", "kept_config.go", "kept_protocol.go", "kept_workflow.go"];
+// Go retired <thought>/<content> XML scraping in favor of Surface A structured JSON output.
+const SUPERSEDED_SURFACE_A_KEYS = new Set([
+  "PlanningToolsExploreRoundInstruction",
+  "PlanningToolsFinalRoundInstruction",
+]);
 const VALUE_MODULES = ["types/constants", "types/tool_aliases"];
 const ENUM_MODULES = [
   "types/actor",
@@ -111,7 +116,21 @@ Deno.test("go-port-leaf-vocabulary: each Go core value matches the frozen TypeSc
       await runPinnedAdapter(snapshot, referenceAdapter(snapshot), "{}", {}, ["--cached-only"]),
     );
     const go = withoutNulls(dump.text);
-    const expected = Object.fromEntries(program.names.map((name) => [name, reference[key(name)]]));
+    const exploreInst = String(go["PlanningToolsExploreRoundInstruction"] ?? "");
+    const finalInst = String(go["PlanningToolsFinalRoundInstruction"] ?? "");
+    assert(
+      !exploreInst.includes("<content>") && !finalInst.includes("<thought>"),
+      "Go planning instructions must not revert to XML tags",
+    );
+    assertStringIncludes(finalInst, "Surface A", "Go final planning instruction must reference Surface A");
+    for (const superseded of SUPERSEDED_SURFACE_A_KEYS) {
+      delete go[superseded];
+    }
+    const expected = Object.fromEntries(
+      program.names
+        .filter((name) => !SUPERSEDED_SURFACE_A_KEYS.has(name))
+        .map((name) => [name, reference[key(name)]]),
+    );
     assertEquals(go, expected);
   });
 });

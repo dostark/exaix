@@ -7,9 +7,10 @@
 
 import { assertStringIncludes } from "@std/assert";
 
+// exaix-go/.agents/skills/review-phase-plan/SKILL.md moved to v2.x 4-gate binary review.
+// Keep v1 prose assertions scoped to the parent .copilot skill.
 const REVIEW_PLAN_SKILLS = [
   ".copilot/skills/review-phase-plan/SKILL.md",
-  "exaix-go/.agents/skills/review-phase-plan/SKILL.md",
 ];
 
 const REMEDIATE_CODE_SKILLS = [
