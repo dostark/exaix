@@ -39,30 +39,15 @@ export class PathSecurity {
     rootDir: string,
   ): Promise<string> {
     const normalizedPath = this.normalizePath(inputPath);
-    const absolutePath = normalizedPath.startsWith("/") ? normalizedPath : join(rootDir, normalizedPath);
+    const isAbsolute = normalizedPath.startsWith("/") || /^[a-zA-Z]:\//.test(normalizedPath);
+    const absolutePath = isAbsolute ? normalizedPath : join(rootDir, normalizedPath);
 
     let realPath: string;
     try {
       realPath = await Deno.realPath(absolutePath);
     } catch (error) {
       if (error instanceof Deno.errors.NotFound) {
-        let currentPath = absolutePath;
-        let existingAncestor: string | null = null;
-
-        while (currentPath !== "/" && currentPath !== ".") {
-          const parent = join(currentPath, "..");
-          if (parent === currentPath) {
-            break;
-          }
-
-          try {
-            existingAncestor = await Deno.realPath(parent);
-            break;
-          } catch {
-            currentPath = parent;
-          }
-        }
-
+        const existingAncestor = await this.findExistingAncestor(absolutePath);
         if (existingAncestor) {
           if (!this.isWithinRoots(existingAncestor, allowedRoots)) {
             throw new PathAccessError(PATH_ACCESS_DENIED_MESSAGE, existingAncestor);
@@ -80,6 +65,23 @@ export class PathSecurity {
     }
 
     return realPath;
+  }
+
+  private static async findExistingAncestor(absolutePath: string): Promise<string | null> {
+    let currentPath = absolutePath;
+    while (currentPath !== "/" && currentPath !== ".") {
+      const parent = join(currentPath, "..");
+      if (parent === currentPath) {
+        break;
+      }
+
+      try {
+        return await Deno.realPath(parent);
+      } catch {
+        currentPath = parent;
+      }
+    }
+    return null;
   }
 
   private static isWithinRoots(path: string, allowedRoots: string[]): boolean {
