@@ -166,6 +166,13 @@ it prevents a required outcome. Run a daemon or process-boundary outcome with th
 configuration, across a restart and with a failing dependency. A test that gates an event or
 changes a default that production does not is not evidence for the production sequence.
 
+For a health or readiness endpoint, name the probe source per dependency (live at call time
+or static at construction) and run the failing-dependency case against the stated semantics:
+a dependency that fails after startup must produce the stated response. For a synchronous
+notifier or hook on a lifecycle path, state the worst-case delay to its caller from its
+named deadline and probe the wedged-endpoint case; a failure-only test does not cover the
+delay.
+
 A step that relaxes a filter, guard or default (an unknown value passes, a missing field is
 allowed) needs a probe over every registered subject. List the providers, tools or roles from
 the real bootstrap and record which ones newly pass. A rule written for one subject usually

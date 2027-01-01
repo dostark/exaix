@@ -356,7 +356,8 @@ value with itself or a copy of itself. For each encoder/decoder or client/server
 bounds, defaults and refusal sets symmetrically. For every timeout, dial or deadline the plan
 relies on, name its context or deadline source and show it derives from the operation contract.
 For each loop that starts a process, does I/O or waits for each item, state the total at the
-largest supported input.
+largest supported input. When a deadline'd operation runs synchronously inside another
+operation, state the worst-case delay it adds to its caller.
 
 ### Phase 2C — Side-Effect Audit (codebase-level)
 
@@ -412,6 +413,16 @@ it. Verify the rows and add the missing ones. For each outcome, check every cate
 1. **Repetition and concurrency** — the same action twice, two actors at once, a stale
    request after a state change. When actors share a slot, a deadline or a budget, state
    with the default values what the last one still gets.
+1. **Status and readiness surfaces** — for every health, readiness or status endpoint (or
+   equivalent surface), state the probe source per dependency: probed live at call time, or
+   checked statically at construction. State the behaviour when a probed dependency fails
+   after startup, or record an explicit accepted static limitation. A missing statement is
+   a 🔵 Conceptual gap; the static choice alone never blocks.
+1. **Synchronous hooks on a lifecycle path** — for every notifier, hook or callback invoked
+   synchronously from a lifecycle or critical path (park, commit, admission, shutdown),
+   state the worst-case delay it adds to its caller (its named deadline), the failure
+   effect on the caller outcome, and why synchronous dispatch is acceptable versus async.
+   A missing statement is a 🔵 Conceptual gap.
 
 Each row names the planned test that fails when the case breaks the outcome. A row with no
 planned test is a 🟡 Feasibility gap when the behavior is undecided and a 🟠 Testing gap when
