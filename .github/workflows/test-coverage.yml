@@ -40,6 +40,7 @@ jobs:
           deno-version: "2.x"
 
       - name: "Clear Deno plug cache (avoid corrupted SQLite native plugin)"
+        shell: bash
         run: rm -rf ~/.cache/deno/plug/
 
       - name: "Build agent index (generate .copilot/chunks/)"
