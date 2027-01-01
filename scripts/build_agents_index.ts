@@ -19,6 +19,11 @@ const SUBMODULE_DIR = "exaix-dev-docs";
 const KNOWLEDGE_DIRS = [".", "docs"];
 const KNOWLEDGE_DEPTH = 1;
 
+/** Returns the path with forward slashes so generated indexes compare equal on Windows. */
+export function toPosixPath(path: string): string {
+  return path.replaceAll("\\", "/");
+}
+
 function extractFrontmatter(md: string): string | null {
   const match = md.match(/^---\n([\s\S]*?)\n---/);
   return match ? match[1] : null;
@@ -46,7 +51,7 @@ export async function generateManifestObject(includeSubmodule = false): Promise<
       const fm = parse(fmRaw) as JSONObject;
 
       docs.push({
-        path: entry.path,
+        path: toPosixPath(entry.path),
         agent: fm["agent"],
         scope: fm["scope"],
         title: fm["title"],
@@ -91,7 +96,8 @@ export async function generateDocsIndex(
   docs: JSONObject[],
   indexPath = `${AGENTS_DIR}/DOCS.md`,
 ): Promise<void> {
-  function toRelPath(raw: string): string {
+  function toRelPath(rawInput: string): string {
+    const raw = toPosixPath(rawInput);
     if (raw.startsWith(".copilot/")) return raw.replace(".copilot/", "");
     if (!raw.startsWith(".") && !raw.startsWith("/")) return `../${raw}`;
     return raw;

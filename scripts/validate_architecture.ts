@@ -20,6 +20,11 @@ const COPILOT_DIR = join(ROOT, ".copilot");
 const TEAM_PACKAGES_DIR = join(ROOT, "exaix-team");
 const ARCH_DOC = join(ROOT, "ARCHITECTURE.md");
 
+/** Returns the path with forward slashes so set membership and header comparison work on Windows. */
+export function toPosixPath(path: string): string {
+  return path.replaceAll("\\", "/");
+}
+
 interface ModuleInfo {
   path?: string;
   moduleName?: string;
@@ -48,7 +53,7 @@ async function validate() {
     if (await Deno.stat(dir).then((s) => s.isDirectory).catch(() => false)) {
       for await (const entry of walk(dir, { includeDirs: false })) {
         if (!entry.path.endsWith(".ts")) continue;
-        const relPath = relative(ROOT, entry.path);
+        const relPath = toPosixPath(relative(ROOT, entry.path));
         if (relPath.endsWith(".test.ts") || relPath.endsWith("_test.ts")) {
           testFiles.add(relPath);
         } else {
@@ -64,7 +69,7 @@ async function validate() {
   if (await Deno.stat(TESTS_DIR).then((s) => s.isDirectory).catch(() => false)) {
     for await (const entry of walk(TESTS_DIR, { includeDirs: false })) {
       if (!entry.path.endsWith(".ts")) continue;
-      const relPath = relative(ROOT, entry.path);
+      const relPath = toPosixPath(relative(ROOT, entry.path));
       if (relPath.includes("fixtures/portals/")) continue;
       testFiles.add(relPath);
     }
@@ -75,7 +80,7 @@ async function validate() {
     if (await Deno.stat(pkgDir).then((s) => s.isDirectory).catch(() => false)) {
       for await (const entry of walk(pkgDir, { includeDirs: false })) {
         if (!entry.path.endsWith(".ts")) continue;
-        packageFiles.add(relative(ROOT, entry.path));
+        packageFiles.add(toPosixPath(relative(ROOT, entry.path)));
       }
     }
   }
@@ -84,7 +89,7 @@ async function validate() {
   if (await Deno.stat(SCRIPTS_DIR).then((s) => s.isDirectory).catch(() => false)) {
     for await (const entry of walk(SCRIPTS_DIR, { includeDirs: false })) {
       if (!entry.path.endsWith(".ts")) continue;
-      packageFiles.add(relative(ROOT, entry.path));
+      packageFiles.add(toPosixPath(relative(ROOT, entry.path)));
     }
   }
 
@@ -92,7 +97,7 @@ async function validate() {
   if (await Deno.stat(APPS_DIR).then((s) => s.isDirectory).catch(() => false)) {
     for await (const entry of walk(APPS_DIR, { includeDirs: false })) {
       if (!entry.path.endsWith(".ts")) continue;
-      packageFiles.add(relative(ROOT, entry.path));
+      packageFiles.add(toPosixPath(relative(ROOT, entry.path)));
     }
   }
 
@@ -100,7 +105,7 @@ async function validate() {
   if (await Deno.stat(COPILOT_DIR).then((s) => s.isDirectory).catch(() => false)) {
     for await (const entry of walk(COPILOT_DIR, { includeDirs: false })) {
       if (!entry.path.endsWith(".md")) continue;
-      packageFiles.add(relative(ROOT, entry.path));
+      packageFiles.add(toPosixPath(relative(ROOT, entry.path)));
     }
   }
 
@@ -217,8 +222,8 @@ async function validate() {
       missingFields.push("@path");
     } else {
       // Normalize both paths for comparison
-      const normalizedHeaderPath = info.path.replace(/^\/+/, "").replace(/\/+$/, "");
-      const normalizedRelPath = relPath.replace(/^\/+/, "").replace(/\/+$/, "");
+      const normalizedHeaderPath = toPosixPath(info.path).replace(/^\/+/, "").replace(/\/+$/, "");
+      const normalizedRelPath = toPosixPath(relPath).replace(/^\/+/, "").replace(/\/+$/, "");
       if (normalizedHeaderPath !== normalizedRelPath) {
         console.error(`❌ Path mismatch in ${relPath}: header says '${info.path}', but actual path is '${relPath}'`);
         headerFailures++;
