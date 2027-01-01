@@ -189,14 +189,15 @@ async function main(): Promise<void> {
       ],
     })
   ) {
-    if (entry.path.includes(LAYOUT.copilotSegment)) continue;
-    if (entry.path.includes(LAYOUT.scriptsSegment)) continue;
-    const isTest = isTestFilePath(entry.path);
+    const posixPath = entry.path.replaceAll("\\", "/");
+    if (posixPath.includes(LAYOUT.copilotSegment)) continue;
+    if (posixPath.includes(LAYOUT.scriptsSegment)) continue;
+    const isTest = isTestFilePath(posixPath);
     if (!includeTests && isTest) continue;
-    if (entry.path.includes(LAYOUT.fixturesSegment)) continue;
+    if (posixPath.includes(LAYOUT.fixturesSegment)) continue;
     const text = await Deno.readTextFile(entry.path);
     files.push({ path: entry.path, text, isTest });
-    DUPLICATE_UNITS.push({ path: relative(REPO_ROOT, entry.path), text });
+    DUPLICATE_UNITS.push({ path: relative(REPO_ROOT, entry.path).replaceAll("\\", "/"), text });
   }
 
   files.sort((a, b) => a.path.localeCompare(b.path, undefined, { numeric: true }));
@@ -206,7 +207,9 @@ async function main(): Promise<void> {
   if (violations.length > 0) {
     console.error("❌ Magic value violations detected:\n");
     for (const violation of violations) {
-      for (const line of formatMagicViolation(violation, (path) => relative(REPO_ROOT, path))) console.error(line);
+      for (const line of formatMagicViolation(violation, (path) => relative(REPO_ROOT, path).replaceAll("\\", "/"))) {
+        console.error(line);
+      }
     }
     console.error(`${violations.length} violation(s) found`);
     Deno.exit(1);

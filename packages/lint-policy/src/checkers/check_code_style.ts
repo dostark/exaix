@@ -35,6 +35,11 @@ import {
 } from "../repo_layout.ts";
 
 /** Resolves the repository root from `--root=` or the working directory. */
+/** Returns the path with forward slashes for repo-relative comparisons. */
+function toPosixPath(path: string): string {
+  return path.replaceAll("\\", "/");
+}
+
 function resolveRepoRoot(): string {
   const rootArg = Deno.args.find((arg) => arg.startsWith("--root="));
   return rootArg ? normalize(rootArg.slice("--root=".length)) : normalize(Deno.cwd());
@@ -873,7 +878,7 @@ const SOURCE_UNITS: Array<{ path: string; text: string }> = [];
 
 async function checkFile(path: string) {
   const text = await Deno.readTextFile(path);
-  SOURCE_UNITS.push({ path: relative(REPO_ROOT, path), text });
+  SOURCE_UNITS.push({ path: toPosixPath(relative(REPO_ROOT, path)), text });
   checkFileFromText(path, text, CATALOG);
 }
 
@@ -1216,7 +1221,7 @@ function scanImportLine(
     if (trimmed.includes("{") && !trimmed.includes("} from")) state.inMultiLineImport = true;
   }
 
-  const relativePath = path.startsWith(REPO_ROOT) ? path.slice(REPO_ROOT.length + 1) : path;
+  const relativePath = path.startsWith(REPO_ROOT) ? toPosixPath(relative(REPO_ROOT, path)) : toPosixPath(path);
 
   reportEditionLeak(relativePath, line, lines, idx);
   reportPackageBoundary(relativePath, line, idx);
@@ -1271,7 +1276,7 @@ function scanFileLines(
 }
 
 function checkFileFromText(path: string, text: string, catalog: ICatalog): void {
-  const repoPath = path.startsWith(REPO_ROOT + "/") ? path.slice(REPO_ROOT.length + 1) : path;
+  const repoPath = path.startsWith(REPO_ROOT) ? toPosixPath(relative(REPO_ROOT, path)) : toPosixPath(path);
   const lines = text.split(/\r?\n/);
   // Single parse per file: the layer-leak check and the template-literal line
   // ranges both read from this SourceFile.

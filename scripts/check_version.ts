@@ -16,7 +16,7 @@
  *   deno run -A scripts/check_version.ts --force-patch # always bump BINARY_VERSION PATCH
  */
 
-import { join } from "@std/path";
+import { fromFileUrl, join } from "@std/path";
 
 // Exported Types
 
@@ -41,7 +41,7 @@ interface IVersionMeta {
 
 // Paths (relative to repo root)
 
-const REPO_ROOT = new URL("../", import.meta.url).pathname.replace(/\/$/, "");
+const REPO_ROOT = fromFileUrl(new URL("../", import.meta.url)).replace(/[/\\]+$/, "");
 const VERSION_FILE = join(REPO_ROOT, "packages", "core", "src", "version.ts");
 const META_FILE = join(REPO_ROOT, "packages", "core", "src", ".version_meta.json");
 

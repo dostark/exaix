@@ -295,7 +295,7 @@ async function validate() {
           join(absolutePath, "index.ts"),
         ];
         for (const candidate of candidates) {
-          const relCandidate = relative(ROOT, candidate);
+          const relCandidate = toPosixPath(relative(ROOT, candidate));
           if (srcFiles.has(relCandidate) || testFiles.has(relCandidate)) {
             resolvedPath = relCandidate;
             break;
@@ -571,7 +571,7 @@ async function resolveReference(
     if (await exists(docsRoot)) {
       const candidate = join(docsRoot, link.replace(/^\.copilot\//, ""));
       if (await exists(candidate)) {
-        return relative(ROOT, candidate);
+        return toPosixPath(relative(ROOT, candidate));
       }
     }
   }
@@ -600,20 +600,20 @@ async function resolveReference(
 async function resolveFileOrPattern(
   absolutePath: string,
 ): Promise<string | undefined> {
-  if (absolutePath.endsWith("/*.ts")) {
+  if (absolutePath.endsWith("/*.ts") || absolutePath.endsWith("\\*.ts")) {
     const dir = absolutePath.slice(0, -5);
     if (await isDirectory(dir)) {
       const firstMatch = await findTypeScriptFile(dir);
       if (firstMatch) {
-        return relative(ROOT, firstMatch);
+        return toPosixPath(relative(ROOT, firstMatch));
       }
     }
     return undefined;
   }
 
-  if (absolutePath.endsWith("/")) {
+  if (absolutePath.endsWith("/") || absolutePath.endsWith("\\")) {
     if (await isDirectory(absolutePath)) {
-      return relative(ROOT, absolutePath).replace(/\/+$|\\+$/, "");
+      return toPosixPath(relative(ROOT, absolutePath)).replace(/\/+$|\\+$/, "");
     }
   }
 
@@ -627,7 +627,7 @@ async function resolveFileOrPattern(
 
   for (const candidate of candidates) {
     if (await exists(candidate)) {
-      return relative(ROOT, candidate);
+      return toPosixPath(relative(ROOT, candidate));
     }
   }
 

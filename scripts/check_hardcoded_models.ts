@@ -110,7 +110,7 @@ async function checkAllFiles(
     if (!dirExists) continue;
 
     for await (const entry of walk(dir, { exts: [".ts"], followSymlinks: false })) {
-      const fp = relative(".", entry.path);
+      const fp = relative(".", entry.path).replaceAll("\\", "/");
 
       if (TEST_PATTERNS.some((p) => p.test(fp))) continue;
       if (SKIP_PATTERNS.some((p) => p.test(fp))) continue;
@@ -126,7 +126,7 @@ async function checkAllFiles(
   try {
     await Deno.stat("Blueprints");
     for await (const _entry of walk("Blueprints", { exts: [".md"], followSymlinks: false })) {
-      const fp = relative(".", _entry.path);
+      const fp = relative(".", _entry.path).replaceAll("\\", "/");
       const content = await Deno.readTextFile(_entry.path);
       scannedFiles.push(1);
       const violations = findModelViolations(content, fp, list);
@@ -165,7 +165,7 @@ async function countFiles(): Promise<number> {
     try {
       await Deno.stat(dir);
       for await (const entry of walk(dir, { exts: [".ts"], followSymlinks: false })) {
-        if (!TEST_PATTERNS.some((p) => p.test(relative(".", entry.path)))) count++;
+        if (!TEST_PATTERNS.some((p) => p.test(relative(".", entry.path).replaceAll("\\", "/")))) count++;
       }
     } catch {
       // dir doesn't exist
