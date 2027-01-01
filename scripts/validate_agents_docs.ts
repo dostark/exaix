@@ -26,6 +26,7 @@ function extractFrontmatter(md: string): string | null {
 }
 
 async function validateFile(path: string): Promise<string[]> {
+  const posixPath = path.replaceAll("\\", "/");
   const errors: string[] = [];
   const content = await Deno.readTextFile(path);
   const fmRaw = extractFrontmatter(content);
@@ -41,7 +42,7 @@ async function validateFile(path: string): Promise<string[]> {
     return errors;
   }
   for (const k of REQUIRED_KEYS) {
-    if (!path.startsWith(".copilot/prompts/") && !fm[k]) {
+    if (!posixPath.startsWith(".copilot/prompts/") && !fm[k]) {
       errors.push(`${path}: missing required frontmatter key '${k}'`);
     }
   }
@@ -54,7 +55,7 @@ async function validateFile(path: string): Promise<string[]> {
   }
 
   // presence of a canonical prompt or examples
-  const isTemplate = path.startsWith(".copilot/prompts/") || path.includes("README.md") ||
+  const isTemplate = posixPath.startsWith(".copilot/prompts/") || path.includes("README.md") ||
     path.includes("manifest.json") || path.includes("DOCS.md");
 
   if (!isTemplate) {
