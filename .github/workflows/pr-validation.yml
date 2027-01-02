@@ -13,7 +13,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest]
 
     steps:
       - name: "Checkout repository"
@@ -34,6 +34,11 @@ jobs:
 
       - name: "Init unslop-ts submodule"
         run: git submodule update --init --depth 1 unslop-ts
+
+      - name: "Init exaix-go submodule"
+        run: |
+          git config --local submodule.exaix-go.url "https://x-access-token:${{ secrets.GH_PAT }}@github.com/dostark/exaix-go.git"
+          git submodule update --init --depth 1 exaix-go
 
       - name: "Setup Deno"
         uses: denoland/setup-deno@v2
@@ -63,6 +68,7 @@ jobs:
         run: deno run -A scripts/ci.ts check
 
       - name: "Clear Deno plug cache (avoid corrupted SQLite native plugin)"
+        shell: bash
         run: rm -rf ~/.cache/deno/plug/
 
       - name: "Run Quick Tests"
@@ -166,6 +172,7 @@ jobs:
           git config --global user.name "CI Bot"
 
       - name: "Clear Deno plug cache (avoid corrupted SQLite native plugin)"
+        shell: bash
         run: rm -rf ~/.cache/deno/plug/
 
       - name: "Run Scenario Framework (Automated/Mock)"

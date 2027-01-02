@@ -11,9 +11,9 @@
  * @related-files [scripts/mock_session_tool.ts, tests/scenario_framework/scenarios/agent_flows/session_delegate_refinement.yaml]
  */
 
-import { join } from "@std/path";
+import { fromFileUrl, join } from "@std/path";
 
-const repoRoot = new URL("..", import.meta.url).pathname;
+const repoRoot = fromFileUrl(new URL("..", import.meta.url));
 const output = Deno.args[0] ?? join(repoRoot, ".cache", "mock_session_tool_bin");
 const outputDir = new URL("..", new URL(`file://${output}/`)).pathname;
 

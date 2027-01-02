@@ -26,6 +26,7 @@ function extractFrontmatter(md: string): string | null {
 }
 
 async function validateFile(path: string): Promise<string[]> {
+  const posixPath = path.replaceAll("\\", "/");
   const errors: string[] = [];
   const content = await Deno.readTextFile(path);
   const fmRaw = extractFrontmatter(content);
@@ -41,7 +42,7 @@ async function validateFile(path: string): Promise<string[]> {
     return errors;
   }
   for (const k of REQUIRED_KEYS) {
-    if (!path.startsWith(".copilot/prompts/") && !fm[k]) {
+    if (!posixPath.startsWith(".copilot/prompts/") && !fm[k]) {
       errors.push(`${path}: missing required frontmatter key '${k}'`);
     }
   }
@@ -54,7 +55,7 @@ async function validateFile(path: string): Promise<string[]> {
   }
 
   // presence of a canonical prompt or examples
-  const isTemplate = path.startsWith(".copilot/prompts/") || path.includes("README.md") ||
+  const isTemplate = posixPath.startsWith(".copilot/prompts/") || path.includes("README.md") ||
     path.includes("manifest.json") || path.includes("DOCS.md");
 
   if (!isTemplate) {
@@ -84,13 +85,14 @@ async function main() {
     for (const dir of scanDirs) {
       for await (const entry of walk(dir, { exts: [".md"], maxDepth: 4 })) {
         if (entry.isFile) {
+          const posixPath = entry.path.replaceAll("\\", "/");
           if (
-            isAgentEvidencePath(entry.path) || entry.path.includes("/planning/") ||
-            entry.path.startsWith("exaix-dev-docs/completed/") ||
-            entry.path.startsWith("exaix-dev-docs/cancelled/") ||
-            entry.path.startsWith("exaix-dev-docs/blog/") || entry.path.includes("/issues/") ||
-            entry.path.includes("/not_actual/") || entry.path.includes("/dev/") ||
-            entry.path.includes("/vc/") ||
+            isAgentEvidencePath(posixPath) || posixPath.includes("/planning/") ||
+            posixPath.startsWith("exaix-dev-docs/completed/") ||
+            posixPath.startsWith("exaix-dev-docs/cancelled/") ||
+            posixPath.startsWith("exaix-dev-docs/blog/") || posixPath.includes("/issues/") ||
+            posixPath.includes("/not_actual/") || posixPath.includes("/dev/") ||
+            posixPath.includes("/vc/") ||
             entry.name === "MAINTENANCE.md" || entry.name === "TOOLS.md"
           ) {
             continue;

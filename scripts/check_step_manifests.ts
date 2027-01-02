@@ -61,7 +61,7 @@ function isPhasePlanFile(name: string): boolean {
 }
 
 function phaseNumberFromPath(filePath: string): number | null {
-  const name = filePath.split("/").pop() ?? "";
+  const name = filePath.split(/[\\/]/).pop() ?? "";
   const match = name.match(/^phase-(\d+)-/);
   return match ? parseInt(match[1], 10) : null;
 }

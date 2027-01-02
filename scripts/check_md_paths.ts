@@ -674,7 +674,9 @@ async function buildBasenameIndex(root: string): Promise<Map<string, string[]>> 
     const entry of walk(root, {
       includeDirs: false,
       followSymlinks: false,
-      skip: Object.keys(IGNORE_DIRS).map((d) => new RegExp(`(^|/)${d.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(/|$)`)),
+      skip: Object.keys(IGNORE_DIRS).map((d) =>
+        new RegExp(`(^|[/\\\\])${d.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([/\\\\]|$)`)
+      ),
     })
   ) {
     const rel = relative(root, entry.path).replaceAll("\\", "/");
@@ -768,7 +770,9 @@ export async function checkMdPaths(root: string, options: ICheckOptions = {}): P
       exts: [".md"],
       includeDirs: false,
       followSymlinks: false,
-      skip: Object.keys(IGNORE_DIRS).map((d) => new RegExp(`(^|/)${d.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(/|$)`)),
+      skip: Object.keys(IGNORE_DIRS).map((d) =>
+        new RegExp(`(^|[/\\\\])${d.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([/\\\\]|$)`)
+      ),
     })
   ) {
     const rel = relative(absRoot, entry.path).replaceAll("\\", "/");

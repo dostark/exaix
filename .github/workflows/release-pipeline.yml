@@ -69,7 +69,7 @@ jobs:
           deno-version: v2.x
 
       - name: Build Solo Binaries
-        run: deno run -A scripts/ci.ts build --edition solo --compile --targets x86_64-unknown-linux-gnu,x86_64-apple-darwin,aarch64-apple-darwin,x86_64-pc-windows-msvc
+        run: deno run -A scripts/ci.ts build --edition solo --compile --targets x86_64-unknown-linux-gnu
 
       - name: Upload Release Assets
         uses: softprops/action-gh-release@v1

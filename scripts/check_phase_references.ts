@@ -19,9 +19,9 @@
  */
 
 import { walk } from "@std/fs";
-import { relative } from "@std/path";
+import { fromFileUrl, relative } from "@std/path";
 
-const ROOT = new URL("..", import.meta.url).pathname;
+const ROOT = fromFileUrl(new URL("..", import.meta.url));
 
 /** Phase number pattern: "Phase NNN" where NNN is 1-3 digits, or "PGAP-N" */
 const PHASE_PATTERN = /\bPhase\s+\d{1,3}\b/;

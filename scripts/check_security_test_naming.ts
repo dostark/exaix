@@ -14,6 +14,7 @@
 
 import ts from "typescript";
 import { walk } from "@std/fs";
+import { fromFileUrl } from "@std/path";
 import type { Opt, Reason } from "@exaix/core/types";
 
 interface ISecurityNamingViolation {
@@ -21,7 +22,7 @@ interface ISecurityNamingViolation {
   message: string;
 }
 
-const REPO_ROOT = new URL("../", import.meta.url).pathname;
+const REPO_ROOT = fromFileUrl(new URL("../", import.meta.url));
 const TESTS_ROOT = `${REPO_ROOT}tests`;
 const SECURITY_TAG = "[security]";
 const SECURITY_SUFFIX = "_security_test.ts";

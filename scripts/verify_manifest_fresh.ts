@@ -23,13 +23,14 @@ interface IManifestLike {
   [key: string]: ManifestValue;
 }
 
-function normalize(obj: IManifestLike): IManifestLike {
+export function normalizeManifest(obj: IManifestLike): IManifestLike {
   // remove generated_at and sort docs by path for deterministic comparison
   const copy = JSON.parse(JSON.stringify(obj)) as IManifestLike;
   delete copy.generated_at;
   if (Array.isArray(copy.docs)) {
     copy.docs.sort((a, b) => String(a.path).localeCompare(String(b.path)));
     for (const d of copy.docs) {
+      if (d.path !== undefined) d.path = d.path.replaceAll("\\", "/");
       if (Array.isArray(d.chunks)) d.chunks.sort();
     }
   }
@@ -47,8 +48,8 @@ async function main() {
   }
   const existing = JSON.parse(existingText);
 
-  const a = normalize(generated);
-  const b = normalize(existing);
+  const a = normalizeManifest(generated);
+  const b = normalizeManifest(existing);
 
   const sa = JSON.stringify(a, null, 2);
   const sb = JSON.stringify(b, null, 2);

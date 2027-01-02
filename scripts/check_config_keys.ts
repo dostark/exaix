@@ -13,9 +13,9 @@
  *   1 — one or more duplicate keys detected
  */
 import { walk } from "@std/fs";
-import { join } from "@std/path";
+import { fromFileUrl, join } from "@std/path";
 
-const ROOT = new URL("..", import.meta.url).pathname;
+const ROOT = fromFileUrl(new URL("..", import.meta.url));
 
 const EXCLUDE_PATTERNS = [
   /node_modules/,

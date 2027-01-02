@@ -16,7 +16,7 @@
  *   deno run -A scripts/check_test_placement.ts --all    # inspect whole repo
  */
 
-import { relative, resolve } from "@std/path";
+import { fromFileUrl, relative, resolve } from "@std/path";
 import { walk } from "@std/fs";
 
 interface ITestPlacementIssue {
@@ -31,7 +31,7 @@ interface ITestPlacementResult {
   inspectedPaths: string[];
 }
 
-const REPO_ROOT = resolve(new URL("../", import.meta.url).pathname);
+const REPO_ROOT = resolve(fromFileUrl(new URL("../", import.meta.url)));
 const TEST_FILE_PATTERN = /(^|\/)[^/]+_test\.(ts|tsx|js|jsx)$/;
 const ROOT_TESTS_PREFIX = "tests/";
 const PACKAGE_TEST_PATTERN = /^packages\/[^/]+(?:\/[^/]+)?\/tests\//;

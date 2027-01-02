@@ -69,6 +69,11 @@ async function runParallel(tasks: Array<{ cmd: string[]; desc: string }>): Promi
   return results.every((r) => r === true);
 }
 
+/** Downloads the SQLite plug library serially so parallel gates cannot truncate it. */
+async function prewarmPlugCache(): Promise<void> {
+  await run(["deno", "task", "check:tool-catalog-parity"], "SQLite Plug Cache Prewarm");
+}
+
 // The full static-analysis gate list, kept as ONE shared source so `checkCommand` and
 // `allCommand` cannot silently drift from each other or from the real pre-commit hook
 // (`scripts/setup_hooks.ts`) — see `tests/scripts/ci_wiring_test.ts` for the parity regression tests.
@@ -143,6 +148,7 @@ const checkCommand = new Command()
       const scoped = await runChangedCheck();
       if (scoped !== undefined) Deno.exit(scoped ? 0 : 1);
     }
+    await prewarmPlugCache();
     const success = await runParallel(STATIC_CHECK_TASKS);
 
     const docsSuccess = await run(["deno", "task", "check:docs"], "Docs Drift Check");
@@ -468,6 +474,7 @@ const allCommand = new Command()
 
     // 1. Checks (Parallel)
     console.log("\n--- Phase 1: Static Checks ---");
+    await prewarmPlugCache();
     if (
       !await runParallel(STATIC_CHECK_TASKS)
     ) Deno.exit(1);
