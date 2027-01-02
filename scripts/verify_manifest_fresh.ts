@@ -30,7 +30,7 @@ export function normalizeManifest(obj: IManifestLike): IManifestLike {
   if (Array.isArray(copy.docs)) {
     copy.docs.sort((a, b) => String(a.path).localeCompare(String(b.path)));
     for (const d of copy.docs) {
-      if (typeof d.path === "string") d.path = d.path.replaceAll("\\", "/");
+      if (d.path !== undefined) d.path = d.path.replaceAll("\\", "/");
       if (Array.isArray(d.chunks)) d.chunks.sort();
     }
   }
