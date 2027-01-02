@@ -1,19 +1,19 @@
 /**
  * @module WorkflowTriggersTest
  * @path tests/infra/workflow_triggers_test.ts
- * @description Verifies that CI triggers on the go-port integration branch exactly as on main.
+ * @description Verifies that branch-scoped CI and failure reporting target main.
  */
 
-import { assert, assertArrayIncludes, assertEquals } from "@std/assert";
+import { assert, assertEquals } from "@std/assert";
 import { join } from "@std/path";
 import { parse } from "@std/yaml";
 
 const WORKFLOWS_DIR = ".github/workflows";
 const MAIN_BRANCH = "main";
-const PORT_BRANCH = "go-port";
 const BRANCH_EVENTS = ["push", "pull_request"] as const;
 const TEAM_TEST_COMMAND = "deno task test:team";
 const MAIN_TRIGGERED_WORKFLOWS = ["code-quality.yml", "pr-validation.yml", "merge-validation.yml"];
+const FAILURE_ISSUES_WORKFLOW = "file-ci-failure-issues.yml";
 
 interface IBranchTrigger {
   branches?: string[];
@@ -59,32 +59,25 @@ function listBranchTriggers(workflows: Map<string, IWorkflow>): IBranchListing[]
   return listings;
 }
 
-Deno.test("workflow triggers: every main push/pull_request trigger also lists go-port", async () => {
+Deno.test("workflow triggers: branch-scoped push and pull request validation target main", async () => {
   const listings = listBranchTriggers(await readWorkflows());
-  const mainTriggers = listings.filter((listing) => listing.branches.includes(MAIN_BRANCH));
-
-  const triggered = new Set(mainTriggers.map((listing) => listing.workflow));
+  const validationTriggers = listings.filter((listing) => MAIN_TRIGGERED_WORKFLOWS.includes(listing.workflow));
+  const triggered = new Set(validationTriggers.map((listing) => listing.workflow));
   for (const workflow of MAIN_TRIGGERED_WORKFLOWS) {
     assert(triggered.has(workflow), `${workflow} has no ${MAIN_BRANCH} push/pull_request trigger`);
   }
-  for (const listing of mainTriggers) {
-    assertArrayIncludes(
+  for (const listing of validationTriggers) {
+    assertEquals(
       listing.branches,
-      [PORT_BRANCH],
-      `${listing.workflow} ${listing.event} lists ${MAIN_BRANCH} but not ${PORT_BRANCH}`,
+      [MAIN_BRANCH],
+      `${listing.workflow} ${listing.event} lists an unexpected branch set`,
     );
   }
 });
 
-Deno.test("workflow triggers: no branch other than main and go-port is added", async () => {
-  const listings = listBranchTriggers(await readWorkflows());
-  for (const listing of listings.filter((candidate) => candidate.branches.includes(MAIN_BRANCH))) {
-    assertEquals(
-      [...listing.branches].sort(),
-      [MAIN_BRANCH, PORT_BRANCH].sort(),
-      `${listing.workflow} ${listing.event} lists an unexpected branch set`,
-    );
-  }
+Deno.test("workflow triggers: issue filing watches only runs on main", async () => {
+  const workflow = (await readWorkflows()).get(FAILURE_ISSUES_WORKFLOW);
+  assertEquals(workflow?.on?.workflow_run?.branches, [MAIN_BRANCH]);
 });
 
 Deno.test("workflow triggers: the Team test step remains in code-quality", async () => {

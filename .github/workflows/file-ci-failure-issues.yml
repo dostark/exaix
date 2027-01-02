@@ -4,6 +4,7 @@ on:
   workflow_run:
     workflows: ["Code Quality Gates", "Main Validation", "Tests & Coverage"]
     types: [completed]
+    branches: [main]
 
 permissions:
   contents: read
